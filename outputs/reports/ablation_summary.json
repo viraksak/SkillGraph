@@ -1,0 +1,327 @@
+{
+  "experiment": "Milestone 3 Priority, Prerequisite & Domain-Filter Ablations",
+  "curriculum_stats": {
+    "majors_validated": 1,
+    "courses_validated": 13,
+    "course_skills_extracted": 24,
+    "verified_prerequisite_edges": 29
+  },
+  "occupations_evaluated": 5,
+  "per_occupation_results": [
+    {
+      "occupation": "Data Analyst",
+      "baseline_top_skills": [
+        "Data Analysis",
+        "Tableau",
+        "Statistics",
+        "Data Visualization",
+        "SQL"
+      ],
+      "language_filter_removed_count": 2,
+      "prerequisite_top10_overlap": 1.0,
+      "prerequisite_graph_status": "VERIFIED_CURRICULUM_PREREQUISITE_DAG",
+      "weight_preset_sensitivity": {
+        "baseline_preset": "baseline_balanced_heuristic",
+        "preset_comparisons": {
+          "target_gap_focused": {
+            "top_k_overlap": 0.7,
+            "top_skills": [
+              "SG-SK-0018",
+              "SG-SK-0023",
+              "SG-SK-0024",
+              "SG-SK-0019",
+              "SG-SK-0006",
+              "SG-SK-0022",
+              "SG-SK-0210",
+              "SG-SK-0026",
+              "SG-SK-0005",
+              "SG-SK-0025"
+            ]
+          },
+          "cross_role_mobility": {
+            "top_k_overlap": 0.9,
+            "top_skills": [
+              "SG-SK-0018",
+              "SG-SK-0194",
+              "SG-SK-0193",
+              "SG-SK-0196",
+              "SG-SK-0024",
+              "SG-SK-0210",
+              "SG-SK-0023",
+              "SG-SK-0019",
+              "SG-SK-0006",
+              "SG-SK-0020"
+            ]
+          },
+          "curriculum_prerequisite_aware": {
+            "top_k_overlap": 1.0,
+            "top_skills": [
+              "SG-SK-0018",
+              "SG-SK-0023",
+              "SG-SK-0024",
+              "SG-SK-0019",
+              "SG-SK-0006",
+              "SG-SK-0210",
+              "SG-SK-0193",
+              "SG-SK-0196",
+              "SG-SK-0194",
+              "SG-SK-0022"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "occupation": "Business Intelligence Analyst",
+      "baseline_top_skills": [
+        "Power BI",
+        "Stakeholder Management",
+        "Microsoft Excel",
+        "Data Analysis",
+        "Mentoring"
+      ],
+      "language_filter_removed_count": 1,
+      "prerequisite_top10_overlap": 0.9,
+      "prerequisite_graph_status": "VERIFIED_CURRICULUM_PREREQUISITE_DAG",
+      "weight_preset_sensitivity": {
+        "baseline_preset": "baseline_balanced_heuristic",
+        "preset_comparisons": {
+          "target_gap_focused": {
+            "top_k_overlap": 0.8,
+            "top_skills": [
+              "SG-SK-0022",
+              "SG-SK-0020",
+              "SG-SK-0207",
+              "SG-SK-0023",
+              "SG-SK-0018",
+              "SG-SK-0016",
+              "SG-SK-0019",
+              "SG-SK-0006",
+              "SG-SK-0024",
+              "SG-SK-0035"
+            ]
+          },
+          "cross_role_mobility": {
+            "top_k_overlap": 0.8,
+            "top_skills": [
+              "SG-SK-0207",
+              "SG-SK-0194",
+              "SG-SK-0022",
+              "SG-SK-0196",
+              "SG-SK-0193",
+              "SG-SK-0020",
+              "SG-SK-0063",
+              "SG-SK-0018",
+              "SG-SK-0023",
+              "SG-SK-0006"
+            ]
+          },
+          "curriculum_prerequisite_aware": {
+            "top_k_overlap": 1.0,
+            "top_skills": [
+              "SG-SK-0022",
+              "SG-SK-0207",
+              "SG-SK-0020",
+              "SG-SK-0018",
+              "SG-SK-0023",
+              "SG-SK-0194",
+              "SG-SK-0016",
+              "SG-SK-0019",
+              "SG-SK-0006",
+              "SG-SK-0196"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "occupation": "Data Scientist",
+      "baseline_top_skills": [
+        "Statistics",
+        "Machine Learning",
+        "Feature Engineering",
+        "Problem Solving",
+        "Mentoring"
+      ],
+      "language_filter_removed_count": 3,
+      "prerequisite_top10_overlap": 1.0,
+      "prerequisite_graph_status": "VERIFIED_CURRICULUM_PREREQUISITE_DAG",
+      "weight_preset_sensitivity": {
+        "baseline_preset": "baseline_balanced_heuristic",
+        "preset_comparisons": {
+          "target_gap_focused": {
+            "top_k_overlap": 0.6,
+            "top_skills": [
+              "SG-SK-0024",
+              "SG-SK-0027",
+              "SG-SK-0028",
+              "SG-SK-0009",
+              "SG-SK-0208",
+              "SG-SK-0019",
+              "SG-SK-0029",
+              "SG-SK-0012",
+              "SG-SK-0031",
+              "SG-SK-0008"
+            ]
+          },
+          "cross_role_mobility": {
+            "top_k_overlap": 1.0,
+            "top_skills": [
+              "SG-SK-0024",
+              "SG-SK-0194",
+              "SG-SK-0207",
+              "SG-SK-0027",
+              "SG-SK-0193",
+              "SG-SK-0063",
+              "SG-SK-0208",
+              "SG-SK-0028",
+              "SG-SK-0019",
+              "SG-SK-0009"
+            ]
+          },
+          "curriculum_prerequisite_aware": {
+            "top_k_overlap": 1.0,
+            "top_skills": [
+              "SG-SK-0024",
+              "SG-SK-0027",
+              "SG-SK-0028",
+              "SG-SK-0208",
+              "SG-SK-0194",
+              "SG-SK-0207",
+              "SG-SK-0009",
+              "SG-SK-0019",
+              "SG-SK-0193",
+              "SG-SK-0063"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "occupation": "Data Engineer",
+      "baseline_top_skills": [
+        "ETL Development",
+        "Problem Solving",
+        "PostgreSQL",
+        "Git",
+        "SQL"
+      ],
+      "language_filter_removed_count": 1,
+      "prerequisite_top10_overlap": 0.9,
+      "prerequisite_graph_status": "VERIFIED_CURRICULUM_PREREQUISITE_DAG",
+      "weight_preset_sensitivity": {
+        "baseline_preset": "baseline_balanced_heuristic",
+        "preset_comparisons": {
+          "target_gap_focused": {
+            "top_k_overlap": 0.7,
+            "top_skills": [
+              "SG-SK-0017",
+              "SG-SK-0208",
+              "SG-SK-0015",
+              "SG-SK-0039",
+              "SG-SK-0012",
+              "SG-SK-0013",
+              "SG-SK-0006",
+              "SG-SK-0016",
+              "SG-SK-0037",
+              "SG-SK-0035"
+            ]
+          },
+          "cross_role_mobility": {
+            "top_k_overlap": 0.7,
+            "top_skills": [
+              "SG-SK-0208",
+              "SG-SK-0194",
+              "SG-SK-0207",
+              "SG-SK-0017",
+              "SG-SK-0193",
+              "SG-SK-0195",
+              "SG-SK-0063",
+              "SG-SK-0196",
+              "SG-SK-0015",
+              "SG-SK-0006"
+            ]
+          },
+          "curriculum_prerequisite_aware": {
+            "top_k_overlap": 1.0,
+            "top_skills": [
+              "SG-SK-0017",
+              "SG-SK-0208",
+              "SG-SK-0015",
+              "SG-SK-0039",
+              "SG-SK-0006",
+              "SG-SK-0012",
+              "SG-SK-0013",
+              "SG-SK-0207",
+              "SG-SK-0195",
+              "SG-SK-0194"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "occupation": "Machine Learning Engineer",
+      "baseline_top_skills": [
+        "Machine Learning",
+        "Problem Solving",
+        "Git",
+        "TensorFlow",
+        "Stakeholder Management"
+      ],
+      "language_filter_removed_count": 3,
+      "prerequisite_top10_overlap": 1.0,
+      "prerequisite_graph_status": "VERIFIED_CURRICULUM_PREREQUISITE_DAG",
+      "weight_preset_sensitivity": {
+        "baseline_preset": "baseline_balanced_heuristic",
+        "preset_comparisons": {
+          "target_gap_focused": {
+            "top_k_overlap": 0.6,
+            "top_skills": [
+              "SG-SK-0027",
+              "SG-SK-0039",
+              "SG-SK-0208",
+              "SG-SK-0010",
+              "SG-SK-0037",
+              "SG-SK-0011",
+              "SG-SK-0029",
+              "SG-SK-0041",
+              "SG-SK-0012",
+              "SG-SK-0034"
+            ]
+          },
+          "cross_role_mobility": {
+            "top_k_overlap": 0.9,
+            "top_skills": [
+              "SG-SK-0194",
+              "SG-SK-0207",
+              "SG-SK-0027",
+              "SG-SK-0193",
+              "SG-SK-0196",
+              "SG-SK-0195",
+              "SG-SK-0208",
+              "SG-SK-0039",
+              "SG-SK-0010",
+              "SG-SK-0037"
+            ]
+          },
+          "curriculum_prerequisite_aware": {
+            "top_k_overlap": 1.0,
+            "top_skills": [
+              "SG-SK-0027",
+              "SG-SK-0208",
+              "SG-SK-0039",
+              "SG-SK-0010",
+              "SG-SK-0207",
+              "SG-SK-0037",
+              "SG-SK-0194",
+              "SG-SK-0011",
+              "SG-SK-0195",
+              "SG-SK-0193"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
