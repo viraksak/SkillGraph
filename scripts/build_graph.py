@@ -1038,10 +1038,17 @@ class RelationalDatabaseManager:
             )
 
         cov = analysis["coverage_metrics"]
+        default_weights = {
+            "alpha": 0.7,
+            "beta": 0.3,
+            "gamma": 0.0,
+            "delta": 0.0,
+            "preset_name": "baseline_balanced_heuristic",
+        }
         weights_json = json.dumps(
             analysis["priority_recommendations"][0]["scoring"]["weights_applied"]
             if analysis["priority_recommendations"]
-            else asdict(BASELINE_WEIGHT_PRESETS["baseline_balanced_heuristic"])
+            else default_weights
         )
         cur.execute(
             """INSERT INTO skill_gap_analyses

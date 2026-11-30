@@ -106,9 +106,14 @@ def collect_realtime_status() -> dict[str, Any]:
 
     # 5. Reports & evaluation outputs
     eval_report_exists = (ROOT_DIR / "outputs" / "reports" / "skill_extraction_evaluation.md").exists()
+    eval_summary_exists = (ROOT_DIR / "outputs" / "reports" / "evaluation_summary.json").exists()
+    real_eval_exists = (ROOT_DIR / "outputs" / "reports" / "member1_real_data_evaluation.json").exists()
+    stats_exists = (ROOT_DIR / "outputs" / "reports" / "member1_statistical_analysis.json").exists()
     ablation_exists = (ROOT_DIR / "outputs" / "reports" / "ablation_summary.json").exists()
     nb01_exists = (ROOT_DIR / "research" / "notebooks" / "01_data_collection.ipynb").stat().st_size > 100
     nb07_exists = (ROOT_DIR / "research" / "notebooks" / "07_recommendation_evaluation.ipynb").stat().st_size > 100
+    paper_dir = ROOT_DIR / "research" / "paper"
+    paper_draft_exists = paper_dir.exists() and any(p.is_file() for p in paper_dir.iterdir())
 
     # Milestone rollup
     m1_pct = round(100.0 * m1_done / len(m1_files), 1)
@@ -123,9 +128,25 @@ def collect_realtime_status() -> dict[str, Any]:
     ]
     m2_pct = round(100.0 * sum(1 for x in m2_items if x) / len(m2_items), 1)
 
-    # M3 and M4 progress checks intentionally reset to 0% for step-by-step tracking
-    m3_pct = 0.0
-    m4_pct = 0.0
+    m3_backend_main = ROOT_DIR / "backend" / "app" / "main.py"
+    m3_items = [
+        (ROOT_DIR / "scripts" / "evaluate_skill_extraction.py").exists(),
+        (ROOT_DIR / "models" / "recommendation" / "gap_engine.py").exists(),
+        m3_backend_main.exists() and m3_backend_main.stat().st_size > 500,
+        (ROOT_DIR / "backend" / "tests" / "test_api_and_gap_engine.py").exists(),
+        frontend_ready and frontend_deps_installed,
+        ablation_exists,
+    ]
+    m3_pct = round(100.0 * sum(1 for x in m3_items if x) / len(m3_items), 1)
+
+    m4_items = [
+        eval_summary_exists,
+        real_eval_exists,
+        stats_exists,
+        nb07_exists,
+        paper_draft_exists,
+    ]
+    m4_pct = round(100.0 * sum(1 for x in m4_items if x) / len(m4_items), 1)
 
     next_actions: list[str] = []
     if reviewed_rows < total_review_rows:
@@ -147,6 +168,14 @@ def collect_realtime_status() -> dict[str, Any]:
     if not frontend_deps_installed:
         next_actions.append(
             "[Member 02] Run 'npm install && npm run dev' inside frontend/"
+        )
+    if not ablation_exists:
+        next_actions.append(
+            "[Member 01] Generate outputs/reports/ablation_summary.json (gamma*D(s) & weight presets)"
+        )
+    if not paper_draft_exists:
+        next_actions.append(
+            "[Both] Add research paper draft in research/paper/"
         )
 
     return {
