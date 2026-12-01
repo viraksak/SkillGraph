@@ -37,6 +37,7 @@ from scripts.build_graph import (  # noqa: E402
     SkillGraphBuilder,
     inspect_postgresql_environment,
 )
+from scripts.ingest_curriculum import CurriculumIngestionPipeline  # noqa: E402
 
 API_TITLE = "SkillGraph Career Skill Gap & Recommendation API"
 API_VERSION = "0.3.0-m3"
@@ -235,7 +236,21 @@ class SkillGraphService:
         self.builder = SkillGraphBuilder(include_broad_country_mappings=False, min_co_occurrence=5)
         self.builder.build()
         self.db = RelationalDatabaseManager(builder=self.builder, db_path=db_path)
-        self.engine = SkillGapAnalysisEngine(builder=self.builder)
+        verified_prereqs: dict[str, list[str]] | None = None
+        majors_csv = ROOT_DIR / "data" / "raw" / "real_university_majors.csv"
+        courses_csv = ROOT_DIR / "data" / "raw" / "real_university_courses.csv"
+        if majors_csv.exists() and courses_csv.exists():
+            try:
+                cp = CurriculumIngestionPipeline(self.builder.taxonomy_path)
+                majors = cp.load_records(majors_csv)
+                courses = cp.load_records(courses_csv)
+                ingested = cp.ingest(majors, courses, db_manager=self.db)
+                verified_prereqs = ingested.get("verified_skill_prerequisites")
+            except Exception:
+                verified_prereqs = None
+        self.engine = SkillGapAnalysisEngine(
+            builder=self.builder, verified_prerequisites=verified_prereqs
+        )
         self.graph_summary = self.builder.summary()
 
     def get_health(self, mode: str) -> dict[str, Any]:
@@ -258,6 +273,28 @@ class SkillGraphService:
     ) -> list[dict[str, Any]]:
         rows = self.db.fetch_occupations(industry=industry, search=search)
         return [OccupationSummary(**r).model_dump() for r in rows]
+
+    def list_majors(self) -> list[dict[str, Any]]:
+        majors = self.db.fetch_majors()
+        out: list[dict[str, Any]] = []
+        for m in majors:
+            mid = m["major_id"]
+            courses = self.db.fetch_courses(major_id=mid)
+            skill_rows = self.db.conn.execute(
+                """SELECT DISTINCT s.canonical_skill
+                   FROM course_skills cs
+                   JOIN university_courses c ON c.course_id = cs.course_id
+                   JOIN skills s ON s.skill_id = cs.skill_id
+                   WHERE c.major_id = ?
+                   ORDER BY s.canonical_skill ASC""",
+                (mid,),
+            ).fetchall()
+            out.append({
+                **m,
+                "courses": courses,
+                "skills": [r["canonical_skill"] for r in skill_rows],
+            })
+        return out
 
     def list_skills(
         self,
@@ -418,6 +455,9 @@ class SkillGraphASGIApp:
                 )
                 return 200, headers, json.dumps(payload).encode("utf-8")
 
+            if method == "GET" and path == "/majors":
+                return 200, headers, json.dumps(self.service.list_majors()).encode("utf-8")
+
             if method == "GET" and path == "/skills":
                 payload = self.service.list_skills(
                     category=q.get("category"),
@@ -546,6 +586,10 @@ def create_app(db_path: str = ":memory:") -> Any:
         @fastapi_app.get("/occupations", response_model=list[OccupationSummary])
         def occupations(industry: str | None = None, search: str | None = None) -> list[dict[str, Any]]:
             return service.list_occupations(industry=industry, search=search)
+
+        @fastapi_app.get("/majors")
+        def majors() -> list[dict[str, Any]]:
+            return service.list_majors()
 
         @fastapi_app.get("/skills", response_model=list[SkillSummary])
         def skills(

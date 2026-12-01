@@ -30,6 +30,20 @@ export interface StructuredExplanation {
   importance_assessment: string;
   multi_occupation_relevance: string;
   priority_calculation: PriorityCalculation;
+  supporting_evidence?: {
+    job_postings_demanding: number;
+    occupation_total_postings: number;
+    demand_share: number;
+    external_required_occupations: string[];
+    external_preferred_occupations: string[];
+    co_occurring_skills: Array<{
+      skill_id: string;
+      canonical_skill: string;
+      co_occurrence_count: number;
+      relationship_tag: string;
+    }>;
+    dataset_provenance: string;
+  };
 }
 
 export interface SkillRecommendationItem {
@@ -71,13 +85,82 @@ export interface SkillGapAnalysisResponse {
     prerequisite_graph_status: string;
     learning_resources_status: string;
     limitation_notice: string;
+    stages?: Array<{
+      stage: string;
+      skills: Array<{
+        skill_id: string;
+        canonical_skill: string;
+        priority_tier: string;
+      }>;
+    }>;
   };
+}
+
+export interface MajorSummary {
+  major_id: string;
+  major_name: string;
+  institution_name: string;
+  degree_level: string;
+  course_count: number;
+  skills: string[];
+}
+
+export async function fetchMajors(): Promise<MajorSummary[]> {
+  const res = await fetch(`${API_BASE_URL}/majors`);
+  if (!res.ok) throw new Error(`Failed to load majors (${res.status})`);
+  return res.json();
 }
 
 export async function fetchOccupations(search = ""): Promise<OccupationSummary[]> {
   const q = search ? `?search=${encodeURIComponent(search)}` : "";
   const res = await fetch(`${API_BASE_URL}/occupations${q}`);
   if (!res.ok) throw new Error(`Failed to load occupations (${res.status})`);
+  return res.json();
+}
+
+export interface SkillCatalogItem {
+  skill_id: string;
+  canonical_skill: string;
+  skill_category: string;
+  skill_type: string;
+}
+
+export async function fetchSkills(search = ""): Promise<SkillCatalogItem[]> {
+  const q = search ? `?search=${encodeURIComponent(search)}` : "";
+  const res = await fetch(`${API_BASE_URL}/skills${q}`);
+  if (!res.ok) throw new Error(`Failed to load skills (${res.status})`);
+  return res.json();
+}
+
+export interface OccupationSkillItem {
+  skill_id: string;
+  canonical_skill: string;
+  skill_category: string;
+  skill_type: string;
+  job_count: number;
+  required_count: number;
+  preferred_count: number;
+  occupation_total_postings: number;
+  demand_share: number;
+}
+
+export interface OccupationSkillsResponse {
+  occupation_id: string;
+  occupation: string;
+  industry: string;
+  total_skills: number;
+  required_skills: OccupationSkillItem[];
+  preferred_only_skills: OccupationSkillItem[];
+  all_skills: OccupationSkillItem[];
+}
+
+export async function fetchOccupationSkills(
+  occupationId: string
+): Promise<OccupationSkillsResponse> {
+  const res = await fetch(
+    `${API_BASE_URL}/occupations/${encodeURIComponent(occupationId)}/skills`
+  );
+  if (!res.ok) throw new Error(`Failed to load occupation skills (${res.status})`);
   return res.json();
 }
 
