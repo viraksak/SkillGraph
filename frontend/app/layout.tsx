@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import React from "react";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SkillGraph — Explainable Career Skill Gap & Learning Path Dashboard",
+  title: "SkillGraph — Explainable Career Skill Gap & Knowledge Graph",
   description:
-    "Knowledge Graph-Based Career Skill Gap Analysis, Priority Scoring, and Transparent Explanations.",
+    "Interactive Knowledge Graph, Career Skill Gap Analysis, Priority Scoring, and 7-Part Explainable Learning Paths.",
 };
 
 export default function RootLayout({
@@ -14,16 +15,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-          backgroundColor: "#f8fafc",
-          color: "#0f172a",
-        }}
-      >
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

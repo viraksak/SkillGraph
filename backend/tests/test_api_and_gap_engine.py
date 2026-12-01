@@ -49,6 +49,10 @@ class TestSkillGraphM3Backend(unittest.TestCase):
         occs = occ_res.json()
         self.assertTrue(any(o["occupation"] == "Data Analyst" for o in occs))
 
+        majors_res = self.client.get("/majors")
+        self.assertEqual(majors_res.status_code, 200)
+        self.assertGreaterEqual(len(majors_res.json()), 1)
+
         skill_res = self.client.get("/skills?search=SQL")
         self.assertEqual(skill_res.status_code, 200)
         skills = skill_res.json()
@@ -96,7 +100,10 @@ class TestSkillGraphM3Backend(unittest.TestCase):
             ):
                 self.assertIn(key, exp)
             comps = exp["priority_calculation"]["components"]
-            self.assertEqual(comps["D_status"], "UNAVAILABLE_NO_VERIFIED_PREREQUISITE_GRAPH")
+            self.assertIn(
+                comps["D_status"],
+                {"UNAVAILABLE_NO_VERIFIED_PREREQUISITE_GRAPH", "VERIFIED_CURRICULUM_PREREQUISITE_DAG"},
+            )
             self.assertEqual(comps["C_status"], "UNAVAILABLE_NO_EMPIRICAL_COST_DATA")
 
         # Persisted lookup by analysis_id
