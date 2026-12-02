@@ -311,11 +311,12 @@ export default function SkillGraphCanvas({
 
     const fit = (now = false) => {
       const b = bounds();
-      const wide = W > 900;
-      const l = wide ? 210 : 16;
-      const r = wide ? 360 : 16;
-      const t = wide ? 70 : 110;
-      const bt = 70;
+      const wide = W > 1024;
+      const tablet = W > 768;
+      const l = wide ? 210 : tablet ? 184 : 16;
+      const r = wide ? 360 : tablet ? 290 : 16;
+      const t = tablet ? 70 : 158;
+      const bt = tablet ? 70 : 118;
       const k = Math.max(0.25, Math.min(1.6, Math.min((W - l - r) / (b.x1 - b.x0), (H - t - bt) / (b.y1 - b.y0))));
       goal = {
         k,
@@ -416,18 +417,50 @@ export default function SkillGraphCanvas({
 
     let dragging = false;
     let moved = false;
+    let dragPointerId: number | null = null;
+    let pinchDistance = 0;
+    const activePointers = new Map<number, { x: number; y: number }>();
     let dx0 = 0;
     let dy0 = 0;
 
     const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      cv.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size > 1) {
+        dragging = false;
+        moved = true;
+        const [first, second] = Array.from(activePointers.values());
+        pinchDistance = Math.hypot(second.x - first.x, second.y - first.y);
+        return;
+      }
       dragging = true;
       moved = false;
+      dragPointerId = e.pointerId;
       dx0 = e.clientX;
       dy0 = e.clientY;
       cv.style.cursor = "grabbing";
     };
     const onMove = (e: PointerEvent) => {
-      if (dragging) {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activePointers.size > 1) {
+        const [first, second] = Array.from(activePointers.values());
+        const nextDistance = Math.hypot(second.x - first.x, second.y - first.y);
+        if (pinchDistance > 0 && nextDistance > 0) {
+          zoomBy(
+            nextDistance / pinchDistance,
+            (first.x + second.x) / 2,
+            (first.y + second.y) / 2
+          );
+        }
+        pinchDistance = nextDistance;
+        moved = true;
+        dragging = false;
+        return;
+      }
+      if (dragging && dragPointerId === e.pointerId) {
         const dx = e.clientX - dx0;
         const dy = e.clientY - dy0;
         if (Math.hypot(dx, dy) > 3) moved = true;
@@ -443,31 +476,52 @@ export default function SkillGraphCanvas({
       }
     };
     const onUp = (e: PointerEvent) => {
-      if (!moved && dragging) {
+      if (!moved && dragging && dragPointerId === e.pointerId) {
         const picked = hit(e.clientX, e.clientY);
         sel = picked;
         onSelectNode(picked);
       }
+      activePointers.delete(e.pointerId);
       dragging = false;
+      dragPointerId = null;
+      pinchDistance = 0;
       cv.style.cursor = hover ? "pointer" : "grab";
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       zoomBy(e.deltaY < 0 ? 1.12 : 0.89, e.clientX, e.clientY);
     };
-    const onMiniClick = (e: MouseEvent) => {
+    let miniDragging = false;
+    const updateFromMiniPointer = (e: PointerEvent) => {
       const rect = mini.getBoundingClientRect();
-      const mx0 = (e.clientX - rect.left - mm.ox) / mm.k;
-      const my0 = (e.clientY - rect.top - mm.oy) / mm.k;
+      const x = ((e.clientX - rect.left) / rect.width) * 168;
+      const y = ((e.clientY - rect.top) / rect.height) * 112;
+      const mx0 = (x - mm.ox) / mm.k;
+      const my0 = (y - mm.oy) / mm.k;
       goal.x = mx0;
       goal.y = my0;
+    };
+    const onMiniPointerDown = (e: PointerEvent) => {
+      miniDragging = true;
+      mini.setPointerCapture(e.pointerId);
+      updateFromMiniPointer(e);
+    };
+    const onMiniPointerMove = (e: PointerEvent) => {
+      if (miniDragging) updateFromMiniPointer(e);
+    };
+    const onMiniPointerUp = () => {
+      miniDragging = false;
     };
 
     cv.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     cv.addEventListener("wheel", onWheel, { passive: false });
-    mini.addEventListener("click", onMiniClick);
+    mini.addEventListener("pointerdown", onMiniPointerDown);
+    mini.addEventListener("pointermove", onMiniPointerMove);
+    mini.addEventListener("pointerup", onMiniPointerUp);
+    mini.addEventListener("pointercancel", onMiniPointerUp);
 
     const draw = (dt: number) => {
       const s = 1 - Math.exp(-dt * 10);
@@ -656,8 +710,12 @@ export default function SkillGraphCanvas({
       cv.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       cv.removeEventListener("wheel", onWheel);
-      mini.removeEventListener("click", onMiniClick);
+      mini.removeEventListener("pointerdown", onMiniPointerDown);
+      mini.removeEventListener("pointermove", onMiniPointerMove);
+      mini.removeEventListener("pointerup", onMiniPointerUp);
+      mini.removeEventListener("pointercancel", onMiniPointerUp);
     };
   }, [nodesData, edgesData, onSelectNode]);
 
@@ -682,16 +740,7 @@ export default function SkillGraphCanvas({
         style={{ position: "fixed", inset: 0, width: "100%", height: "100%", touchAction: "none" }}
       />
       <div
-        style={{
-          position: "fixed",
-          left: "50%",
-          bottom: 14,
-          transform: "translateX(-50%)",
-          display: "flex",
-          gap: 8,
-          whiteSpace: "nowrap",
-          zIndex: 20,
-        }}
+       className="sg-graph-controls"
       >
         <div className="sg-panel" style={{ padding: 4, display: "flex", alignItems: "center", gap: 2 }}>
           <button
@@ -741,18 +790,8 @@ export default function SkillGraphCanvas({
       </div>
       <canvas
         ref={miniRef}
-        className="sg-panel"
-        aria-label="Minimap"
-        style={{
-          position: "fixed",
-          right: 14,
-          bottom: 14,
-          width: 168,
-          height: 112,
-          padding: 0,
-          cursor: "pointer",
-          zIndex: 20,
-        }}
+        className="sg-panel sg-minimap"
+         aria-label="Minimap"
       />
     </>
   );

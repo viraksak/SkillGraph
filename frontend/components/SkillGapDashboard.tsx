@@ -71,6 +71,8 @@ export default function SkillGapDashboard() {
   const [majors, setMajors] = useState<MajorSummary[]>([]);
   const [majorInput, setMajorInput] = useState<string>("Computer Science");
   const [showExplorer, setShowExplorer] = useState<boolean>(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileGraphPanel, setMobileGraphPanel] = useState<"filters" | "insights" | null>(null);
   const [replayKey, setReplayKey] = useState<number>(0);
 
   const [occupations, setOccupations] = useState<OccupationSummary[]>([]);
@@ -308,9 +310,10 @@ export default function SkillGapDashboard() {
     );
 
     return (
-      <div style={{ minHeight: "100vh", background: "#f8fafc", color: "#0f172a" }}>
+      <div className="sg-explorer" style={{ minHeight: "100vh", background: "#f8fafc", color: "#0f172a" }}>
         {/* Sticky Top Navigation */}
         <nav
+          className="sg-explorer-nav"
           style={{
             position: "sticky",
             top: 0,
@@ -321,6 +324,7 @@ export default function SkillGapDashboard() {
           }}
         >
           <div
+            className="sg-explorer-nav-inner"
             style={{
               maxWidth: 1120,
               margin: "0 auto",
@@ -331,7 +335,7 @@ export default function SkillGapDashboard() {
               gap: 16,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div className="sg-explorer-brand" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span
                 style={{
                   width: 32,
@@ -350,6 +354,7 @@ export default function SkillGapDashboard() {
               </span>
               <strong style={{ fontSize: 17, letterSpacing: "-0.02em" }}>SkillGraph</strong>
               <span
+                className="sg-nav-badge"
                 style={{
                   fontSize: 11,
                   fontWeight: 600,
@@ -363,19 +368,40 @@ export default function SkillGapDashboard() {
               </span>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 22, fontSize: 13, fontWeight: 500, color: "#475569" }}>
-              <a href="#explorer" style={{ color: "inherit", textDecoration: "none" }}>
+            <button
+              type="button"
+              className="sg-mobile-nav-toggle"
+              aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileNavOpen}
+              aria-controls="sg-explorer-nav-links"
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
+
+            <div
+              id="sg-explorer-nav-links"
+              className={`sg-explorer-nav-links${mobileNavOpen ? " is-open" : ""}`}
+              style={{ display: "flex", alignItems: "center", gap: 22, fontSize: 13, fontWeight: 500, color: "#475569" }}
+            >
+              <a className="sg-nav-link" href="#explorer" onClick={() => setMobileNavOpen(false)} style={{ color: "inherit", textDecoration: "none" }}>
                 Explorer
               </a>
-              <a href="#how-it-works" style={{ color: "inherit", textDecoration: "none" }}>
+              <a className="sg-nav-link" href="#how-it-works" onClick={() => setMobileNavOpen(false)} style={{ color: "inherit", textDecoration: "none" }}>
                 How It Works
               </a>
-              <a href="#methodology" style={{ color: "inherit", textDecoration: "none" }}>
+              <a className="sg-nav-link" href="#methodology" onClick={() => setMobileNavOpen(false)} style={{ color: "inherit", textDecoration: "none" }}>
                 Methodology
               </a>
               <button
                 type="button"
-                onClick={() => handleAnalyze()}
+                className="sg-nav-cta"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  void handleAnalyze();
+                }}
                 disabled={loading}
                 style={{
                   background: "#0f172a",
@@ -396,14 +422,16 @@ export default function SkillGapDashboard() {
 
         {/* Hero Section */}
         <header
+          className="sg-explorer-hero"
           style={{
             background: "linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)",
             borderBottom: "1px solid #e2e8f0",
             padding: "56px 24px 44px",
           }}
         >
-          <div style={{ maxWidth: 1120, margin: "0 auto", textAlign: "center" }}>
+          <div className="sg-explorer-hero-inner" style={{ maxWidth: 1120, margin: "0 auto", textAlign: "center" }}>
             <div
+              className="sg-explorer-eyebrow"
               style={{
                 display: "inline-block",
                 background: "#eef2ff",
@@ -418,6 +446,7 @@ export default function SkillGapDashboard() {
               KNOWLEDGE GRAPH · NLP SKILL EXTRACTION · EXPLAINABLE LEARNING PATHS
             </div>
             <h1
+              className="sg-explorer-title"
               style={{
                 fontSize: "clamp(28px, 4vw, 44px)",
                 fontWeight: 800,
@@ -431,6 +460,7 @@ export default function SkillGapDashboard() {
               Bridge Your University Major to Your Target Career
             </h1>
             <p
+              className="sg-explorer-description"
               style={{
                 fontSize: 15.5,
                 color: "#475569",
@@ -444,6 +474,7 @@ export default function SkillGapDashboard() {
 
             {/* Trust / Metrics Bar */}
             <div
+              className="sg-stat-grid"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
@@ -460,6 +491,7 @@ export default function SkillGapDashboard() {
               ].map(([val, label]) => (
                 <div
                   key={label}
+                  className="sg-stat-card"
                   style={{
                     background: "#ffffff",
                     border: "1px solid #e2e8f0",
@@ -476,13 +508,14 @@ export default function SkillGapDashboard() {
         </header>
 
         {/* Interactive Explorer Form */}
-        <main id="explorer" style={{ maxWidth: 1040, margin: "0 auto", padding: "32px 24px" }}>
+        <main id="explorer" className="sg-explorer-main" style={{ maxWidth: 1040, margin: "0 auto", padding: "32px 24px" }}>
           {/* 1-Click Quick Examples */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
+          <div className="sg-quick-examples" style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: "#64748b" }}>Try 1-click demo:</span>
             {QUICK_EXAMPLES.map((ex) => (
               <button
                 key={ex.label}
+                className="sg-quick-example"
                 type="button"
                 disabled={loading}
                 onClick={() => handleQuickExample(ex)}
@@ -504,6 +537,7 @@ export default function SkillGapDashboard() {
           </div>
 
           <form
+            className="sg-explorer-form"
             onSubmit={handleAnalyze}
             style={{
               background: "#ffffff",
@@ -517,13 +551,14 @@ export default function SkillGapDashboard() {
             }}
           >
             {/* Clean 2-Column Side-by-Side Picker */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20 }}>
+            <div className="sg-picker-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20 }}>
               {/* Left: Major */}
-              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
+              <div className="sg-picker-card" style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
                   1. Your Major
                 </label>
                 <input
+                  className="sg-major-input"
                   type="text"
                   value={majorInput}
                   onChange={(e) => applyMajorName(e.target.value)}
@@ -570,7 +605,7 @@ export default function SkillGapDashboard() {
               </div>
 
               {/* Right: Target Career */}
-              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
+              <div className="sg-picker-card" style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
                   2. Target Career
                 </label>
@@ -807,12 +842,13 @@ export default function SkillGapDashboard() {
               </div>
             )}
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, paddingTop: 8, borderTop: "1px solid #f1f5f9" }}>
+            <div className="sg-analysis-submit-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, paddingTop: 8, borderTop: "1px solid #f1f5f9" }}>
               <span style={{ fontSize: 12, color: "#64748b" }}>
                 Exploring <strong>{majorInput || "Custom Profile"}</strong> → <strong>{targetOccupation}</strong>
               </span>
               <button
                 type="submit"
+                className="sg-submit-cta"
                 disabled={loading}
                 style={{
                   background: "linear-gradient(135deg, #4f46e5, #6366f1)",
@@ -834,11 +870,11 @@ export default function SkillGapDashboard() {
           </form>
 
           {/* How It Works Section */}
-          <section id="how-it-works" style={{ marginTop: 56 }}>
+          <section id="how-it-works" className="sg-how-it-works" style={{ marginTop: 56 }}>
             <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", textAlign: "center", marginBottom: 24 }}>
               How SkillGraph Works
             </h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18 }}>
+            <div className="sg-how-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18 }}>
               {[
                 [
                   "1. NLP Skill Extraction",
@@ -872,6 +908,7 @@ export default function SkillGapDashboard() {
           {/* Methodology Section */}
           <section
             id="methodology"
+            className="sg-methodology"
             style={{
               marginTop: 40,
               background: "#ffffff",
@@ -898,7 +935,7 @@ export default function SkillGapDashboard() {
 
   /* ---------------- FULL-SCREEN LIGHT ANIMATED GRAPH + HUD ---------------- */
   return (
-    <div style={{ position: "relative", width: "100vw", height: "100vh", overflow: "hidden" }}>
+    <div className="sg-graph-shell" style={{ position: "relative", width: "100vw", height: "100vh", overflow: "hidden" }}>
       <SkillGraphCanvas
         occupationName={targetOccupation}
         skills={occSkills}
@@ -914,8 +951,8 @@ export default function SkillGapDashboard() {
       />
 
       {/* Top-left header */}
-      <header style={{ position: "fixed", left: 16, top: 14, zIndex: 20, display: "flex", alignItems: "center", gap: 12 }}>
-        <div className="sg-panel" style={{ padding: "8px 14px" }}>
+      <header className="sg-graph-header">
+        <div className="sg-panel sg-graph-header-title" style={{ padding: "8px 14px" }}>
           <h1 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a" }}>SkillGraph</h1>
           <div style={{ color: "var(--mute)", fontSize: 11.5 }}>
             {majorInput ? `${majorInput} → ` : ""}
@@ -924,8 +961,11 @@ export default function SkillGapDashboard() {
         </div>
         <button
           type="button"
-          className="sg-panel"
-          onClick={() => setShowExplorer(true)}
+          className="sg-panel sg-graph-back-button"
+          onClick={() => {
+            setMobileGraphPanel(null);
+            setShowExplorer(true);
+          }}
           style={{
             padding: "9px 13px",
             fontSize: 12,
@@ -941,12 +981,12 @@ export default function SkillGapDashboard() {
       {/* Top-right search */}
       <input
         type="search"
+        className="sg-panel sg-graph-search"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         onKeyDown={handleSearchKeyDown}
         placeholder="Search skills… (Enter to focus)"
         aria-label="Search skills"
-        className="sg-panel"
         style={{
           position: "fixed",
           right: 14,
@@ -960,9 +1000,29 @@ export default function SkillGapDashboard() {
         }}
       />
 
+      <div className="sg-graph-mobile-toolbar" role="group" aria-label="Graph panels">
+        <button
+          type="button"
+          aria-controls="sg-graph-left-hud"
+          aria-expanded={mobileGraphPanel === "filters"}
+          onClick={() => setMobileGraphPanel((panel) => (panel === "filters" ? null : "filters"))}
+        >
+          Filters
+        </button>
+        <button
+          type="button"
+          aria-controls="sg-graph-right-hud"
+          aria-expanded={mobileGraphPanel === "insights"}
+          onClick={() => setMobileGraphPanel((panel) => (panel === "insights" ? null : "insights"))}
+        >
+          Insights
+        </button>
+      </div>
+
       {/* Left HUD column */}
       <div
-        className="sg-scroll"
+        id="sg-graph-left-hud"
+        className={`sg-scroll sg-graph-left-hud${mobileGraphPanel === "filters" ? " sg-is-open" : ""}`}
         style={{
           position: "fixed",
           left: 14,
@@ -1108,7 +1168,8 @@ export default function SkillGapDashboard() {
 
       {/* Right HUD column */}
       <div
-        className="sg-scroll"
+        id="sg-graph-right-hud"
+        className={`sg-scroll sg-graph-right-hud${mobileGraphPanel === "insights" ? " sg-is-open" : ""}`}
         style={{
           position: "fixed",
           right: 14,
