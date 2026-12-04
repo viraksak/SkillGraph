@@ -27,6 +27,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from scripts.build_graph import inspect_postgresql_environment  # noqa: E402
+from scripts.init_postgres import load_local_dotenv  # noqa: E402
 
 
 def _safe_csv_rows(path: Path) -> int:
@@ -100,6 +101,7 @@ def collect_realtime_status() -> dict[str, Any]:
     m1_done = sum(1 for f in m1_files if f.exists() and f.stat().st_size > 0)
 
     # 4. Backend / PG / Frontend readiness
+    load_local_dotenv()
     pg_env = inspect_postgresql_environment()
     frontend_ready = (ROOT_DIR / "frontend" / "app" / "page.tsx").exists()
     frontend_deps_installed = (ROOT_DIR / "frontend" / "node_modules").exists()
