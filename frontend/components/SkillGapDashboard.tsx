@@ -18,6 +18,7 @@ import SkillGraphCanvas, {
   GraphFilterMode,
   GraphNodeInfo,
 } from "./SkillGraphCanvas";
+import CareerMarquee from "./CareerMarquee";
 
 const FILTER_MODES: GraphFilterMode[] = [
   "All",
@@ -504,6 +505,7 @@ export default function SkillGapDashboard() {
                 </div>
               ))}
             </div>
+            <CareerMarquee />
           </div>
         </header>
 
