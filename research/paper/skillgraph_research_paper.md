@@ -76,8 +76,8 @@ Across `5` target data/engineering occupations:
 
 ## 5. System Architecture & Product Implementation *(Member 02 Section)*
 
-- **Backend REST API (`backend/app/main.py`):** 10-endpoint FastAPI/ASGI service (`/health`, `/occupations`, `/majors`, `/skills`, `/occupations/{id}/skills`, `/skill-gap/analyze`, `/skill-gap/{id}`, `/recommendations/{student_id}`, `/recommendations/{student_id}/explanations`, `/openapi.json`) backed by a 17-table PostgreSQL-mirrored relational schema (`RelationalDatabaseManager`).
-- **Interactive Web Application (`frontend/`):** Light-mode Next.js + TypeScript web explorer (`SkillGapDashboard.tsx`) with free-text major exploration, 1-click career demos, a live Career Readiness Ring, a `roadmap.sh`-style **Roadmap Tree View** (`Step 1 → Step 2 → Step 3`) with persistent `Done ✓ / In Progress / To Learn` progress toggles, and a 1-click toggle to the interactive animated Knowledge Graph canvas (`SkillGraphCanvas.tsx`).
+- **Backend REST API (`backend/app/main.py`):** 12-endpoint FastAPI/ASGI service (`/health`, `/occupations`, `/majors`, `/real-jobs`, `/careers/match`, `/skills`, `/occupations/{id}/skills`, `/skill-gap/analyze`, `/skill-gap/{id}`, `/recommendations/{student_id}`, `/recommendations/{student_id}/explanations`, `/openapi.json`) backed by a 17-table PostgreSQL-mirrored relational schema (`RelationalDatabaseManager`).
+- **Interactive Web Application (`frontend/`):** Light-mode Next.js + TypeScript web explorer (`SkillGapDashboard.tsx`) with free-text major exploration, target-career skill checklist, Top-5 Best-Fit Careers matcher, Journey Story banner, real university course links, live Career Readiness Ring, `roadmap.sh`-style **Roadmap Tree View** (`Done ✓ / In Progress / To Learn`), **2-Career Pivot Comparison**, **Real Job Market Insights**, and the interactive animated Knowledge Graph canvas (`SkillGraphCanvas.tsx`).
 - *(To be expanded by Member 02: Live PostgreSQL 17 deployment metrics & user usability testing results.)*
 
 ---

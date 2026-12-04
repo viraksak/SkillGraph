@@ -96,6 +96,11 @@ export interface SkillGapAnalysisResponse {
   };
 }
 
+export interface CourseRef {
+  course_code: string;
+  course_title: string;
+}
+
 export interface MajorSummary {
   major_id: string;
   major_name: string;
@@ -103,6 +108,26 @@ export interface MajorSummary {
   degree_level: string;
   course_count: number;
   skills: string[];
+  skill_courses?: Record<string, CourseRef[]>;
+}
+
+export interface CareerMatchItem {
+  occupation_id: string;
+  occupation: string;
+  industry: string;
+  match_pct: number;
+  matched_skills_count: number;
+  total_required_skills: number;
+}
+
+export async function matchCareers(skills: string[], topN = 5): Promise<CareerMatchItem[]> {
+  const res = await fetch(`${API_BASE_URL}/careers/match`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ skills, top_n: topN }),
+  });
+  if (!res.ok) throw new Error(`Failed to match careers (${res.status})`);
+  return res.json();
 }
 
 export async function fetchMajors(): Promise<MajorSummary[]> {

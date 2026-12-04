@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import threading
 from typing import Any, Callable
 from urllib.parse import parse_qs
 
@@ -253,38 +254,41 @@ class SkillGraphService:
         )
         self.graph_summary = self.builder.summary()
         self._real_jobs_cache: list[dict[str, Any]] | None = None
+        self._real_jobs_lock = threading.Lock()
 
     def list_real_jobs(self, occupation: str | None = None) -> list[dict[str, Any]]:
         """Loads real public job postings from data/raw/real_job_postings.csv with extracted skills."""
         if self._real_jobs_cache is None:
-            import pandas as pd
+            with self._real_jobs_lock:
+                if self._real_jobs_cache is None:
+                    import pandas as pd
 
-            real_csv = ROOT_DIR / "data" / "raw" / "real_job_postings.csv"
-            if not real_csv.exists():
-                self._real_jobs_cache = []
-            else:
-                df_real = pd.read_csv(real_csv)
-                records: list[dict[str, Any]] = []
-                for row in df_real.to_dict(orient="records"):
-                    text = str(row.get("description") or "")
-                    extracted = sorted({
-                        m["canonical_skill"]
-                        for m in self.builder.extractor.extract(text)
-                        if not m.get("is_negated")
-                    })
-                    records.append({
-                        "job_id": str(row.get("job_id") or ""),
-                        "occupation": str(row.get("occupation") or ""),
-                        "job_title": str(row.get("job_title") or ""),
-                        "company_name": str(row.get("company_name") or ""),
-                        "location": str(row.get("location") or ""),
-                        "country": str(row.get("country") or ""),
-                        "seniority_level": str(row.get("seniority_level") or ""),
-                        "source_name": str(row.get("source_name") or ""),
-                        "source_url": str(row.get("source_url") or ""),
-                        "extracted_skills": extracted,
-                    })
-                self._real_jobs_cache = records
+                    real_csv = ROOT_DIR / "data" / "raw" / "real_job_postings.csv"
+                    if not real_csv.exists():
+                        self._real_jobs_cache = []
+                    else:
+                        df_real = pd.read_csv(real_csv)
+                        records: list[dict[str, Any]] = []
+                        for row in df_real.to_dict(orient="records"):
+                            text = str(row.get("description") or "")
+                            extracted = sorted({
+                                m["canonical_skill"]
+                                for m in self.builder.extractor.extract(text)
+                                if not m.get("is_negated")
+                            })
+                            records.append({
+                                "job_id": str(row.get("job_id") or ""),
+                                "occupation": str(row.get("occupation") or ""),
+                                "job_title": str(row.get("job_title") or ""),
+                                "company_name": str(row.get("company_name") or ""),
+                                "location": str(row.get("location") or ""),
+                                "country": str(row.get("country") or ""),
+                                "seniority_level": str(row.get("seniority_level") or ""),
+                                "source_name": str(row.get("source_name") or ""),
+                                "source_url": str(row.get("source_url") or ""),
+                                "extracted_skills": extracted,
+                            })
+                        self._real_jobs_cache = records
 
         if not occupation:
             return self._real_jobs_cache
@@ -323,20 +327,58 @@ class SkillGraphService:
             mid = m["major_id"]
             courses = self.db.fetch_courses(major_id=mid)
             skill_rows = self.db.conn.execute(
-                """SELECT DISTINCT s.canonical_skill
+                """SELECT DISTINCT s.canonical_skill, c.course_code, c.course_title
                    FROM course_skills cs
                    JOIN university_courses c ON c.course_id = cs.course_id
                    JOIN skills s ON s.skill_id = cs.skill_id
                    WHERE c.major_id = ?
-                   ORDER BY s.canonical_skill ASC""",
+                   ORDER BY s.canonical_skill ASC, c.course_code ASC""",
                 (mid,),
             ).fetchall()
+            skill_courses: dict[str, list[dict[str, str]]] = {}
+            for r in skill_rows:
+                skill_courses.setdefault(r["canonical_skill"], []).append({
+                    "course_code": r["course_code"],
+                    "course_title": r["course_title"],
+                })
             out.append({
                 **m,
                 "courses": courses,
-                "skills": [r["canonical_skill"] for r in skill_rows],
+                "skills": sorted(skill_courses.keys()),
+                "skill_courses": skill_courses,
             })
         return out
+
+    def match_best_careers(self, skills: list[str], top_n: int = 5) -> list[dict[str, Any]]:
+        """Ranks all occupations by coverage against a supplied list of skill names."""
+        known_norm, _, _ = self.engine._normalize_student_profile(
+            {"skills": [{"skill": s, "proficiency_level": "intermediate"} for s in skills]},
+            strict_validation=False,
+        )
+        known_ids = set(known_norm.keys())
+        df_demand = self.builder.edges["OCCUPATION_DEMANDS_SKILL"]
+        occs = self.list_occupations()
+        ranked: list[dict[str, Any]] = []
+        for occ in occs:
+            oid = occ["occupation_id"]
+            sub = df_demand[df_demand["occupation_id"] == oid]
+            if sub.empty:
+                continue
+            req = sub[sub["required_count"] > 0]
+            target_df = req if not req.empty else sub
+            total = len(target_df)
+            matched = int(target_df["skill_id"].isin(known_ids).sum())
+            pct = round((matched / max(1, total)) * 100.0, 1)
+            ranked.append({
+                "occupation_id": oid,
+                "occupation": occ["occupation"],
+                "industry": occ["industry"],
+                "match_pct": pct,
+                "matched_skills_count": matched,
+                "total_required_skills": total,
+            })
+        ranked.sort(key=lambda x: (-x["match_pct"], -x["matched_skills_count"], x["occupation"]))
+        return ranked[: max(1, min(20, top_n))]
 
     def list_skills(
         self,
@@ -505,6 +547,17 @@ class SkillGraphASGIApp:
                     self.service.list_real_jobs(occupation=q.get("occupation"))
                 ).encode("utf-8")
 
+            if method == "POST" and path == "/careers/match":
+                try:
+                    raw = json.loads(body.decode("utf-8") or "{}")
+                except json.JSONDecodeError as exc:
+                    return 422, headers, json.dumps({"detail": f"Invalid JSON: {exc}"}).encode("utf-8")
+                skills_list = [str(s) for s in raw.get("skills", []) if str(s).strip()]
+                top_n = int(raw.get("top_n", 5))
+                return 200, headers, json.dumps(
+                    self.service.match_best_careers(skills_list, top_n=top_n)
+                ).encode("utf-8")
+
             if method == "GET" and path == "/skills":
                 payload = self.service.list_skills(
                     category=q.get("category"),
@@ -641,6 +694,11 @@ def create_app(db_path: str = ":memory:") -> Any:
         @fastapi_app.get("/real-jobs")
         def real_jobs(occupation: str | None = None) -> list[dict[str, Any]]:
             return service.list_real_jobs(occupation=occupation)
+
+        @fastapi_app.post("/careers/match")
+        def careers_match(payload: dict[str, Any]) -> list[dict[str, Any]]:
+            skills_list = [str(s) for s in payload.get("skills", []) if str(s).strip()]
+            return service.match_best_careers(skills_list, top_n=int(payload.get("top_n", 5)))
 
         @fastapi_app.get("/skills", response_model=list[SkillSummary])
         def skills(

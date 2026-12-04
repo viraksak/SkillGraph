@@ -3,12 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   analyzeSkillGap,
+  CareerMatchItem,
+  CourseRef,
   fetchMajors,
   fetchOccupations,
   fetchOccupationSkills,
   fetchRealJobs,
   fetchSkills,
   MajorSummary,
+  matchCareers,
   OccupationSkillItem,
   OccupationSummary,
   RealJobItem,
@@ -105,9 +108,12 @@ export default function SkillGapDashboard() {
   const [focusSkillName, setFocusSkillName] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<GraphNodeInfo | null>(null);
   const [expandedRecId, setExpandedRecId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"graph" | "roadmap" | "compare">("graph");
+  const [viewMode, setViewMode] = useState<"graph" | "roadmap" | "compare" | "insights">("graph");
   const [progressMap, setProgressMap] = useState<Record<string, LearningProgressStatus>>({});
   const [proofSkillName, setProofSkillName] = useState<string | null>(null);
+  const [bestCareers, setBestCareers] = useState<CareerMatchItem[]>([]);
+  const [allRealJobs, setAllRealJobs] = useState<RealJobItem[]>([]);
+  const [insightsLoading, setInsightsLoading] = useState<boolean>(false);
 
   const [compareCareerA, setCompareCareerA] = useState<string>("Data Analyst");
   const [compareCareerB, setCompareCareerB] = useState<string>("Data Scientist");
@@ -200,17 +206,21 @@ export default function SkillGapDashboard() {
     Promise.all([
       fetchOccupationSkills(occA?.occupation_id || compareCareerA),
       fetchOccupationSkills(occB?.occupation_id || compareCareerB),
-      fetchRealJobs(compareCareerA).catch(() => [] as RealJobItem[]),
-      fetchRealJobs(compareCareerB).catch(() => [] as RealJobItem[]),
     ])
-      .then(([resA, resB, rA, rB]) => {
+      .then(([resA, resB]) => {
         setCompareSkillsA(resA.all_skills);
         setCompareSkillsB(resB.all_skills);
-        setRealJobsA(rA);
-        setRealJobsB(rB);
       })
       .catch(() => {})
       .finally(() => setCompareLoading(false));
+
+    Promise.all([
+      fetchRealJobs(compareCareerA).catch(() => [] as RealJobItem[]),
+      fetchRealJobs(compareCareerB).catch(() => [] as RealJobItem[]),
+    ]).then(([rA, rB]) => {
+      setRealJobsA(rA);
+      setRealJobsB(rB);
+    });
   }, [viewMode, compareCareerA, compareCareerB, occupations]);
 
   const proofRec = useMemo(() => {
@@ -226,6 +236,38 @@ export default function SkillGapDashboard() {
       (s) => s.canonical_skill.toLowerCase() === proofSkillName.toLowerCase()
     );
   }, [proofSkillName, occSkills]);
+
+  const skillToCoursesMap = useMemo(() => {
+    const map: Record<string, CourseRef[]> = {};
+    for (const m of majors) {
+      if (!m.skill_courses) continue;
+      for (const [sk, list] of Object.entries(m.skill_courses)) {
+        const key = sk.toLowerCase();
+        map[key] = [...(map[key] ?? []), ...list];
+      }
+    }
+    return map;
+  }, [majors]);
+
+  useEffect(() => {
+    const names = selectedSkills.map((s) => s.skill);
+    if (names.length === 0) {
+      setBestCareers([]);
+      return;
+    }
+    matchCareers(names, 5)
+      .then(setBestCareers)
+      .catch(() => {});
+  }, [selectedSkills]);
+
+  useEffect(() => {
+    if (viewMode !== "insights" || allRealJobs.length > 0) return;
+    setInsightsLoading(true);
+    fetchRealJobs("")
+      .then(setAllRealJobs)
+      .catch(() => {})
+      .finally(() => setInsightsLoading(false));
+  }, [viewMode, allRealJobs.length]);
 
   const proofDrawer = proofSkillName ? (
     <aside
@@ -316,6 +358,20 @@ export default function SkillGapDashboard() {
           </div>
         </>
       )}
+      {(skillToCoursesMap[proofSkillName.toLowerCase()]?.length ?? 0) > 0 && (
+        <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 10, padding: 14 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#166534", marginBottom: 6 }}>
+            TAUGHT IN REAL UNIVERSITY COURSES
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            {skillToCoursesMap[proofSkillName.toLowerCase()].map((c) => (
+              <div key={c.course_code} style={{ fontSize: 12, color: "#14532d", fontWeight: 600 }}>
+                {c.course_code} — {c.course_title}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <button
         type="button"
         onClick={() => cycleSkillProgress(proofSkillName)}
@@ -385,8 +441,12 @@ export default function SkillGapDashboard() {
   }
 
   function handleAddSkill(skillToAdd?: string) {
-    const trimmed = (skillToAdd ?? newSkillText).trim();
-    if (!trimmed) return;
+    const raw = (skillToAdd ?? newSkillText).trim();
+    if (!raw) return;
+    const exactMatch = skillCatalog.find(
+      (s) => s.canonical_skill.toLowerCase() === raw.toLowerCase()
+    );
+    const trimmed = exactMatch ? exactMatch.canonical_skill : raw;
     if (!selectedSkills.some((s) => s.skill.toLowerCase() === trimmed.toLowerCase())) {
       setSelectedSkills((prev) => [
         ...prev,
@@ -394,6 +454,22 @@ export default function SkillGapDashboard() {
       ]);
     }
     if (!skillToAdd) setNewSkillText("");
+  }
+
+  function toggleTargetSkill(skillName: string) {
+    const exists = selectedSkills.some(
+      (s) => s.skill.toLowerCase() === skillName.toLowerCase()
+    );
+    if (exists) {
+      setSelectedSkills((prev) =>
+        prev.filter((s) => s.skill.toLowerCase() !== skillName.toLowerCase())
+      );
+    } else {
+      setSelectedSkills((prev) => [
+        ...prev,
+        { skill: skillName, proficiency_level: "intermediate" },
+      ]);
+    }
   }
 
   const skillSuggestions = useMemo(() => {
@@ -792,30 +868,9 @@ export default function SkillGapDashboard() {
                     color: "#0f172a",
                   }}
                 />
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-                  {popularMajors.map((name) => {
-                    const active = majorInput.trim().toLowerCase() === name.toLowerCase();
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => applyMajorName(name)}
-                        style={{
-                          padding: "5px 10px",
-                          borderRadius: 999,
-                          border: active ? "1.5px solid #4f46e5" : "1px solid #e2e8f0",
-                          background: active ? "#eef2ff" : "#ffffff",
-                          color: active ? "#3730a3" : "#475569",
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <p style={{ marginTop: 8, fontSize: 12, color: "#64748b" }}>
+                  Enter any major you want to explore (e.g. Computer Science, Accountancy, Data Science, Marketing).
+                </p>
                 {matchedDbMajor && (
                   <div style={{ marginTop: 10, fontSize: 11.5, color: "#15803d", fontWeight: 600 }}>
                     ✓ {matchedDbMajor.course_count} real courses · {matchedDbMajor.skills.length} skills loaded
@@ -877,6 +932,184 @@ export default function SkillGapDashboard() {
                 </div>
               </div>
             </div>
+
+            {/* Target Career Skills Checklist + Custom Skill Input */}
+            {occSkills.length > 0 && (
+              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>
+                    Skills for {targetOccupation} ({occSkills.filter((s) => !excludeLanguage || s.skill_type.toLowerCase() !== "language").length}) — click to check off what you already know
+                  </span>
+                  <span style={{ fontSize: 11.5, color: "#16a34a", fontWeight: 700 }}>
+                    {occSkills.filter((s) => selectedSkills.some((sel) => sel.skill.toLowerCase() === s.canonical_skill.toLowerCase())).length} checked
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+                  {occSkills
+                    .filter((s) => !excludeLanguage || s.skill_type.toLowerCase() !== "language")
+                    .slice(0, 22)
+                    .map((s) => {
+                      const known = selectedSkills.some(
+                        (sel) => sel.skill.toLowerCase() === s.canonical_skill.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={s.skill_id}
+                          type="button"
+                          onClick={() => toggleTargetSkill(s.canonical_skill)}
+                          style={{
+                            padding: "4px 10px",
+                            borderRadius: 999,
+                            border: known ? "1.5px solid #16a34a" : "1px solid #cbd5e1",
+                            background: known ? "#dcfce7" : "#ffffff",
+                            color: known ? "#166534" : "#334155",
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {known ? "✓ " : "+ "}
+                          {s.canonical_skill}
+                          {s.required_count > 0 ? "" : " (pref)"}
+                        </button>
+                      );
+                    })}
+                  {selectedSkills
+                    .filter(
+                      (sel) =>
+                        !occSkills
+                          .filter((s) => !excludeLanguage || s.skill_type.toLowerCase() !== "language")
+                          .slice(0, 22)
+                          .some((s) => s.canonical_skill.toLowerCase() === sel.skill.toLowerCase())
+                    )
+                    .map((sel) => (
+                      <button
+                        key={`custom-${sel.skill}`}
+                        type="button"
+                        onClick={() => removeSkill(sel.skill)}
+                        title="Click to remove"
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 999,
+                          border: "1.5px solid #4f46e5",
+                          background: "#eef2ff",
+                          color: "#3730a3",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        ✓ {sel.skill} ×
+                      </button>
+                    ))}
+                </div>
+                <div style={{ display: "flex", gap: 8, maxWidth: 440 }}>
+                  <input
+                    value={newSkillText}
+                    onChange={(e) => setNewSkillText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddSkill();
+                      }
+                    }}
+                    placeholder="Have another skill not listed above? Type it here..."
+                    style={{
+                      flex: 1,
+                      background: "#ffffff",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: 8,
+                      padding: "7px 10px",
+                      color: "#0f172a",
+                      font: "inherit",
+                      fontSize: 12,
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddSkill()}
+                    style={{
+                      background: "#eef2ff",
+                      border: "1px solid #c7d2fe",
+                      borderRadius: 8,
+                      padding: "7px 12px",
+                      fontWeight: 600,
+                      color: "#3730a3",
+                      fontSize: 12,
+                      cursor: "pointer",
+                    }}
+                  >
+                    + Add Skill
+                  </button>
+                </div>
+                {skillSuggestions.length > 0 && (
+                  <div style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {skillSuggestions.map((s) => (
+                      <button
+                        key={s.skill_id}
+                        type="button"
+                        onClick={() => {
+                          handleAddSkill(s.canonical_skill);
+                          setNewSkillText("");
+                        }}
+                        style={{
+                          fontSize: 11.5,
+                          padding: "4px 9px",
+                          borderRadius: 999,
+                          background: "#eef2ff",
+                          border: "1px solid #c7d2fe",
+                          color: "#3730a3",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        + {s.canonical_skill}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Best-Fit Careers for Your Major/Skills */}
+            {bestCareers.length > 0 && (
+              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+                  Top 5 Best-Fit Careers for Your Current Skills (out of 53 occupations)
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
+                  {bestCareers.map((bc) => {
+                    const active = targetOccupation === bc.occupation;
+                    return (
+                      <button
+                        key={bc.occupation_id}
+                        type="button"
+                        onClick={() => setTargetOccupation(bc.occupation)}
+                        style={{
+                          textAlign: "left",
+                          padding: "9px 11px",
+                          borderRadius: 9,
+                          border: active ? "1.5px solid #4f46e5" : "1px solid #cbd5e1",
+                          background: active ? "#eef2ff" : "#ffffff",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                          <strong style={{ fontSize: 12, color: "#0f172a" }}>{bc.occupation}</strong>
+                          <span style={{ fontSize: 11.5, fontWeight: 800, color: "#4f46e5" }}>{bc.match_pct}%</span>
+                        </div>
+                        <div style={{ height: 5, background: "#e2e8f0", borderRadius: 999, marginTop: 6, overflow: "hidden" }}>
+                          <div style={{ width: `${Math.min(100, bc.match_pct)}%`, height: "100%", background: "#4f46e5" }} />
+                        </div>
+                        <div style={{ fontSize: 10.5, color: "#64748b", marginTop: 4 }}>
+                          {bc.matched_skills_count}/{bc.total_required_skills} req skills
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Optional Collapsible Skill Editor */}
             <div>
@@ -1152,6 +1385,170 @@ export default function SkillGapDashboard() {
     );
   }
 
+  /* ---------------- REAL JOB MARKET INSIGHTS VIEW ---------------- */
+  if (viewMode === "insights") {
+    const skillFreq = new Map<string, number>();
+    const countryFreq = new Map<string, number>();
+    const seniorityFreq = new Map<string, number>();
+
+    for (const job of allRealJobs) {
+      for (const sk of job.extracted_skills) {
+        skillFreq.set(sk, (skillFreq.get(sk) ?? 0) + 1);
+      }
+      if (job.country) {
+        countryFreq.set(job.country, (countryFreq.get(job.country) ?? 0) + 1);
+      }
+      if (job.seniority_level) {
+        seniorityFreq.set(job.seniority_level, (seniorityFreq.get(job.seniority_level) ?? 0) + 1);
+      }
+    }
+
+    const topSkills = Array.from(skillFreq.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12);
+    const maxSkillCount = topSkills[0]?.[1] ?? 1;
+    const topCountries = Array.from(countryFreq.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8);
+
+    return (
+      <div style={{ minHeight: "100vh", background: "#f8fafc", color: "#0f172a", paddingBottom: 64 }}>
+        <nav
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 40,
+            background: "rgba(255,255,255,0.94)",
+            backdropFilter: "blur(10px)",
+            borderBottom: "1px solid #e2e8f0",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 1080,
+              margin: "0 auto",
+              padding: "12px 20px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <img src="/logo.svg" alt="SkillGraph logo" width={30} height={30} style={{ borderRadius: 7 }} />
+              <div>
+                <strong style={{ fontSize: 15 }}>Real Job Market Insights</strong>
+                <div style={{ fontSize: 11.5, color: "#64748b" }}>
+                  Live analysis of {allRealJobs.length} real public job postings
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div
+                role="group"
+                aria-label="View mode"
+                style={{
+                  display: "inline-flex",
+                  background: "#f1f5f9",
+                  padding: 3,
+                  borderRadius: 9,
+                  border: "1px solid #e2e8f0",
+                }}
+              >
+                <button type="button" onClick={() => setViewMode("graph")} style={{ padding: "6px 11px", borderRadius: 7, border: 0, background: "transparent", color: "#475569", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
+                  🕸 Graph
+                </button>
+                <button type="button" onClick={() => setViewMode("roadmap")} style={{ padding: "6px 11px", borderRadius: 7, border: 0, background: "transparent", color: "#475569", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
+                  🗺 Roadmap
+                </button>
+                <button type="button" onClick={() => { setCompareCareerA(targetOccupation); setViewMode("compare"); }} style={{ padding: "6px 11px", borderRadius: 7, border: 0, background: "transparent", color: "#475569", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
+                  ⚖ Compare
+                </button>
+                <button type="button" onClick={() => setViewMode("insights")} style={{ padding: "6px 11px", borderRadius: 7, border: 0, background: "#ffffff", color: "#4f46e5", fontWeight: 700, fontSize: 12, boxShadow: "0 1px 4px rgba(15,23,42,0.08)", cursor: "pointer" }}>
+                  📊 Insights
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExplorer(true)}
+                className="sg-panel"
+                style={{ padding: "7px 12px", fontSize: 12, fontWeight: 600, color: "#4f46e5", cursor: "pointer" }}
+              >
+                ← Back to Explorer
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        <main style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
+          {insightsLoading ? (
+            <p style={{ color: "#64748b", textAlign: "center", padding: 32 }}>Loading real job market dataset...</p>
+          ) : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
+                <div className="sg-panel" style={{ padding: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>REAL POSTINGS</div>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: "#4f46e5", marginTop: 4 }}>{allRealJobs.length}</div>
+                </div>
+                <div className="sg-panel" style={{ padding: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>UNIQUE SKILLS FOUND</div>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", marginTop: 4 }}>{skillFreq.size}</div>
+                </div>
+                <div className="sg-panel" style={{ padding: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>COUNTRIES</div>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: "#0d9488", marginTop: 4 }}>{countryFreq.size}</div>
+                </div>
+                <div className="sg-panel" style={{ padding: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>#1 DEMANDED SKILL</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: "#db2777", marginTop: 8 }}>{topSkills[0]?.[0] ?? "—"}</div>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+                <section className="sg-panel" style={{ padding: 18 }}>
+                  <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 12 }}>Top 12 Most Demanded Skills (Real Postings)</h2>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {topSkills.map(([name, count]) => (
+                      <div key={name}>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
+                          <span style={{ fontWeight: 600 }}>{name}</span>
+                          <span style={{ color: "#64748b" }}>{count} postings</span>
+                        </div>
+                        <div style={{ height: 7, background: "#e2e8f0", borderRadius: 999, overflow: "hidden" }}>
+                          <div style={{ width: `${Math.round((count / maxSkillCount) * 100)}%`, height: "100%", background: "#4f46e5" }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="sg-panel" style={{ padding: 18 }}>
+                  <h2 style={{ fontSize: 14, fontWeight: 800, marginBottom: 12 }}>Hiring Locations & Seniority</h2>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 18 }}>
+                    {topCountries.map(([country, cnt]) => (
+                      <span key={country} style={{ fontSize: 12, padding: "5px 10px", borderRadius: 999, background: "#eef2ff", color: "#3730a3", fontWeight: 600 }}>
+                        {country} ({cnt})
+                      </span>
+                    ))}
+                  </div>
+                  <h3 style={{ fontSize: 12.5, fontWeight: 700, color: "#64748b", marginBottom: 8 }}>Seniority Distribution</h3>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {Array.from(seniorityFreq.entries()).map(([lvl, cnt]) => (
+                      <span key={lvl} style={{ fontSize: 12, padding: "5px 10px", borderRadius: 999, background: "#f1f5f9", color: "#0f172a", fontWeight: 600 }}>
+                        {lvl}: {cnt}
+                      </span>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+    );
+  }
+
   /* ---------------- 2-CAREER PIVOT COMPARISON VIEW ---------------- */
   if (viewMode === "compare") {
     const knownLower = new Set(parsedKnownNames.map((s) => s.trim().toLowerCase()));
@@ -1219,6 +1616,9 @@ export default function SkillGapDashboard() {
                 </button>
                 <button type="button" onClick={() => setViewMode("compare")} style={{ padding: "6px 11px", borderRadius: 7, border: 0, background: "#ffffff", color: "#4f46e5", fontWeight: 700, fontSize: 12, boxShadow: "0 1px 4px rgba(15,23,42,0.08)", cursor: "pointer" }}>
                   ⚖ Compare
+                </button>
+                <button type="button" onClick={() => setViewMode("insights")} style={{ padding: "6px 11px", borderRadius: 7, border: 0, background: "transparent", color: "#475569", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
+                  📊 Insights
                 </button>
               </div>
               <button
@@ -1549,6 +1949,22 @@ export default function SkillGapDashboard() {
                 >
                   ⚖ Compare
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("insights")}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 7,
+                    border: 0,
+                    background: "transparent",
+                    color: "#475569",
+                    fontWeight: 600,
+                    fontSize: 12,
+                    cursor: "pointer",
+                  }}
+                >
+                  📊 Insights
+                </button>
               </div>
               <button
                 type="button"
@@ -1603,7 +2019,10 @@ export default function SkillGapDashboard() {
                   <h2 style={{ fontSize: 18, fontWeight: 800, color: "#0f172a" }}>
                     {targetOccupation} Learning Roadmap
                   </h2>
-                  <p style={{ fontSize: 12.5, color: "#64748b", marginTop: 3 }}>
+                  <p style={{ fontSize: 13, color: "#334155", marginTop: 4, lineHeight: 1.5 }}>
+                    From <strong>{majorInput || "your profile"}</strong> (<strong>{selectedSkills.length} skills learned</strong>), you&apos;re <strong>{pct}% ready</strong> for <strong>{targetOccupation}</strong> — follow this <strong>{result.learning_path.stages?.length || 3}-step path</strong> to close your remaining <strong>{liveReadiness?.missingReq ?? result.coverage_metrics.missing_required_count} core gaps</strong>.
+                  </p>
+                  <p style={{ fontSize: 11.5, color: "#64748b", marginTop: 3 }}>
                     Click any skill status badge to mark <strong>In Progress</strong> or <strong>Done ✓</strong> and watch your readiness update live.
                   </p>
                 </div>
@@ -1744,6 +2163,26 @@ export default function SkillGapDashboard() {
                                 {rec.explanation.why_identified} {rec.explanation.multi_occupation_relevance}
                               </p>
                             )}
+                            {(skillToCoursesMap[sk.canonical_skill.toLowerCase()]?.length ?? 0) > 0 && (
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
+                                {skillToCoursesMap[sk.canonical_skill.toLowerCase()].map((c) => (
+                                  <span
+                                    key={c.course_code}
+                                    style={{
+                                      fontSize: 10.5,
+                                      padding: "2px 8px",
+                                      borderRadius: 999,
+                                      background: "#f0fdf4",
+                                      border: "1px solid #bbf7d0",
+                                      color: "#166534",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    🎓 {c.course_code}: {c.course_title}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -1858,6 +2297,22 @@ export default function SkillGapDashboard() {
             }}
           >
             ⚖ Compare
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("insights")}
+            style={{
+              padding: "6px 10px",
+              borderRadius: 7,
+              border: 0,
+              background: "transparent",
+              color: "#475569",
+              fontWeight: 600,
+              fontSize: 11.5,
+              cursor: "pointer",
+            }}
+          >
+            📊 Insights
           </button>
         </div>
       </header>
@@ -2199,6 +2654,29 @@ export default function SkillGapDashboard() {
           </div>
         )}
       </div>
+
+      {/* Center-top Journey Story Banner (when no node is selected) */}
+      {!selectedNode && result && liveReadiness && (
+        <div
+          className="sg-panel"
+          style={{
+            position: "fixed",
+            left: "50%",
+            top: 66,
+            transform: "translateX(-50%)",
+            maxWidth: "min(560px, calc(100% - 28px))",
+            padding: "9px 14px",
+            fontSize: 12,
+            color: "#334155",
+            textAlign: "center",
+            zIndex: 18,
+          }}
+        >
+          From <strong>{majorInput || "your profile"}</strong> (<strong>{selectedSkills.length} skills learned</strong>), you&apos;re{" "}
+          <strong style={{ color: "#4f46e5" }}>{liveReadiness.weightedPct}% ready</strong> for <strong>{targetOccupation}</strong> —{" "}
+          <strong>{liveReadiness.missingReq} core gaps</strong> left in your 3-step path.
+        </div>
+      )}
 
       {/* Center-top floating node detail card */}
       {selectedNode && (

@@ -19,6 +19,9 @@
 | `GET` | `/occupations` | List/filter canonical occupations (`?industry=...&search=...`) | `200` | Implemented & Tested |
 | `GET` | `/skills` | List/filter canonical taxonomy skills (`?category=...&skill_type=...&search=...`) | `200` | Implemented & Tested |
 | `GET` | `/occupations/{occupation_id}/skills` | Retrieve required & preferred-only skill demands for an occupation | `200`, `404` | Implemented & Tested |
+| `GET` | `/majors` | List ingested university majors, courses, and `skill_courses` mappings | `200` | Implemented & Tested |
+| `GET` | `/real-jobs` | List 100 real public job postings with NLP-extracted skills (`?occupation=...`) | `200` | Implemented & Tested |
+| `POST` | `/careers/match` | Rank all 53 occupations by match % against supplied student skills (`top_n`) | `200` | Implemented & Tested |
 | `POST` | `/skill-gap/analyze` | Analyze student profile vs target occupation, compute `P(s)` & persist | `200`, `400`, `404`, `422` | Implemented & Tested |
 | `GET` | `/skill-gap/{analysis_id}` | Fetch a previously persisted skill gap analysis by ID | `200`, `404` | Implemented & Tested |
 | `GET` | `/recommendations/{student_id}` | Fetch ordered gap recommendations & learning-path stages for latest analysis | `200`, `404` | Implemented & Tested |
