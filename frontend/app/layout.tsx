@@ -3,7 +3,7 @@ import React from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SkillGraph — Explainable Career Skill Gap & Knowledge Graph",
+  title: "SkillGraph",
   description:
     "Interactive Knowledge Graph, Career Skill Gap Analysis, Priority Scoring, and 7-Part Explainable Learning Paths.",
 };

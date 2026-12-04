@@ -46,7 +46,7 @@ Weeks 1–3 already built and verified the core technical engine (`49/49` passin
 | **2. Live PostgreSQL 17 Setup** | Local `.env` + [docker-compose.yml](file:///D:/Downloads/SkillGraph/docker-compose.yml) + [schema.md](file:///D:/Downloads/SkillGraph/docs/database/schema.md) | Execute `get_postgresql_ddl()` (`17` tables) on PG 17 |
 | **3. Live FastAPI + Uvicorn Cutover** | [backend/app/main.py](file:///D:/Downloads/SkillGraph/backend/app/main.py) + [backend/requirements.txt](file:///D:/Downloads/SkillGraph/backend/requirements.txt) | Install `fastapi`, `uvicorn`, `psycopg[binary]`; verify Swagger UI |
 | **4. Domain-Skill Filtering / Calibration** | [build_graph.py](file:///D:/Downloads/SkillGraph/scripts/build_graph.py) (`PriorityScoringModel`) | Optional language/soft-skill filter so technical roles rank accurately |
-| **5. Frontend Web Application** | Next.js + TypeScript + Tailwind + D3.js | Student skill input, gap dashboard, graph view, 7-part explanations |
+| **5. Frontend Web Application** | Next.js + TypeScript + Light Canvas & Roadmap Tree | Major-first explorer, 1-click `Graph View` ↔ `Roadmap Tree View`, `Done / In Progress` progress tracking with live readiness ring, 7-part explanations |
 | **6. Paper Sections (System Half)** | Research Paper Draft + Demo | Architecture, Graph/Priority Model, API/UI Evaluation |
 
 ---

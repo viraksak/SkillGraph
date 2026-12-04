@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6d28d9" stop-opacity="0.55" />
+      <stop offset="65%" stop-color="#1e1b4b" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#090c14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sCurve" x1="70%" y1="15%" x2="30%" y2="85%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="50%" stop-color="#9333ea" />
+      <stop offset="100%" stop-color="#ec4899" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark tile -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#090c14" stroke="#22293a" stroke-width="3" />
+  <circle cx="64" cy="64" r="54" fill="url(#bgGlow)" />
+
+  <!-- Dashed purple orbit ring -->
+  <circle cx="64" cy="64" r="28" fill="none" stroke="#7c3aed" stroke-opacity="0.55" stroke-width="3.2" stroke-dasharray="5 7" />
+
+  <!-- Leaf stems -->
+  <line x1="87" y1="33" x2="101" y2="52" stroke="#475569" stroke-width="3" stroke-linecap="round" />
+  <line x1="41" y1="95" x2="27" y2="76" stroke="#475569" stroke-width="3" stroke-linecap="round" />
+
+  <!-- S-curve backbone -->
+  <path d="M 84 31 C 50 26, 36 52, 56 64 C 76 76, 78 100, 44 97" fill="none" stroke="url(#sCurve)" stroke-width="10" stroke-linecap="round" />
+
+  <!-- Top-right blue ring + teal leaf -->
+  <circle cx="86" cy="31" r="10.5" fill="#090c14" stroke="#3b82f6" stroke-width="5.5" />
+  <circle cx="101" cy="52" r="4.5" fill="#14b8a6" />
+
+  <!-- Bottom-left pink ring + green leaf -->
+  <circle cx="42" cy="97" r="10.5" fill="#090c14" stroke="#ec4899" stroke-width="5.5" />
+  <circle cx="27" cy="76" r="4.5" fill="#22c55e" />
+
+  <!-- Center purple ring + white core -->
+  <circle cx="64" cy="64" r="13.5" fill="#090c14" stroke="#9333ea" stroke-width="6.5" />
+  <circle cx="64" cy="64" r="4.5" fill="#ffffff" />
+</svg>

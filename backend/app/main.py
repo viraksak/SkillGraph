@@ -252,6 +252,48 @@ class SkillGraphService:
             builder=self.builder, verified_prerequisites=verified_prereqs
         )
         self.graph_summary = self.builder.summary()
+        self._real_jobs_cache: list[dict[str, Any]] | None = None
+
+    def list_real_jobs(self, occupation: str | None = None) -> list[dict[str, Any]]:
+        """Loads real public job postings from data/raw/real_job_postings.csv with extracted skills."""
+        if self._real_jobs_cache is None:
+            import pandas as pd
+
+            real_csv = ROOT_DIR / "data" / "raw" / "real_job_postings.csv"
+            if not real_csv.exists():
+                self._real_jobs_cache = []
+            else:
+                df_real = pd.read_csv(real_csv)
+                records: list[dict[str, Any]] = []
+                for row in df_real.to_dict(orient="records"):
+                    text = str(row.get("description") or "")
+                    extracted = sorted({
+                        m["canonical_skill"]
+                        for m in self.builder.extractor.extract(text)
+                        if not m.get("is_negated")
+                    })
+                    records.append({
+                        "job_id": str(row.get("job_id") or ""),
+                        "occupation": str(row.get("occupation") or ""),
+                        "job_title": str(row.get("job_title") or ""),
+                        "company_name": str(row.get("company_name") or ""),
+                        "location": str(row.get("location") or ""),
+                        "country": str(row.get("country") or ""),
+                        "seniority_level": str(row.get("seniority_level") or ""),
+                        "source_name": str(row.get("source_name") or ""),
+                        "source_url": str(row.get("source_url") or ""),
+                        "extracted_skills": extracted,
+                    })
+                self._real_jobs_cache = records
+
+        if not occupation:
+            return self._real_jobs_cache
+        needle = occupation.strip().lower()
+        return [
+            r
+            for r in self._real_jobs_cache
+            if needle in r["occupation"].lower() or needle in r["job_title"].lower()
+        ]
 
     def get_health(self, mode: str) -> dict[str, Any]:
         pg_env = inspect_postgresql_environment()
@@ -458,6 +500,11 @@ class SkillGraphASGIApp:
             if method == "GET" and path == "/majors":
                 return 200, headers, json.dumps(self.service.list_majors()).encode("utf-8")
 
+            if method == "GET" and path == "/real-jobs":
+                return 200, headers, json.dumps(
+                    self.service.list_real_jobs(occupation=q.get("occupation"))
+                ).encode("utf-8")
+
             if method == "GET" and path == "/skills":
                 payload = self.service.list_skills(
                     category=q.get("category"),
@@ -590,6 +637,10 @@ def create_app(db_path: str = ":memory:") -> Any:
         @fastapi_app.get("/majors")
         def majors() -> list[dict[str, Any]]:
             return service.list_majors()
+
+        @fastapi_app.get("/real-jobs")
+        def real_jobs(occupation: str | None = None) -> list[dict[str, Any]]:
+            return service.list_real_jobs(occupation=occupation)
 
         @fastapi_app.get("/skills", response_model=list[SkillSummary])
         def skills(

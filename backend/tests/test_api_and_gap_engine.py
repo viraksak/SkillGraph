@@ -53,6 +53,10 @@ class TestSkillGraphM3Backend(unittest.TestCase):
         self.assertEqual(majors_res.status_code, 200)
         self.assertGreaterEqual(len(majors_res.json()), 1)
 
+        real_res = self.client.get("/real-jobs?occupation=Software%20Developer")
+        self.assertEqual(real_res.status_code, 200)
+        self.assertGreaterEqual(len(real_res.json()), 1)
+
         skill_res = self.client.get("/skills?search=SQL")
         self.assertEqual(skill_res.status_code, 200)
         skills = skill_res.json()

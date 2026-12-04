@@ -111,6 +111,26 @@ export async function fetchMajors(): Promise<MajorSummary[]> {
   return res.json();
 }
 
+export interface RealJobItem {
+  job_id: string;
+  occupation: string;
+  job_title: string;
+  company_name: string;
+  location: string;
+  country: string;
+  seniority_level: string;
+  source_name: string;
+  source_url: string;
+  extracted_skills: string[];
+}
+
+export async function fetchRealJobs(occupation = ""): Promise<RealJobItem[]> {
+  const q = occupation ? `?occupation=${encodeURIComponent(occupation)}` : "";
+  const res = await fetch(`${API_BASE_URL}/real-jobs${q}`);
+  if (!res.ok) throw new Error(`Failed to load real jobs (${res.status})`);
+  return res.json();
+}
+
 export async function fetchOccupations(search = ""): Promise<OccupationSummary[]> {
   const q = search ? `?search=${encodeURIComponent(search)}` : "";
   const res = await fetch(`${API_BASE_URL}/occupations${q}`);
