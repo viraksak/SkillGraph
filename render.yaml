@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: skillgraph-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: SKILLGRAPH_ENVIRONMENT
+        value: production
+      - key: SKILLGRAPH_SQLITE_PATH
+        value: :memory:

@@ -689,6 +689,9 @@ export default function SkillGapDashboard() {
               <a className="sg-nav-link" href="#methodology" onClick={() => setMobileNavOpen(false)} style={{ color: "inherit", textDecoration: "none" }}>
                 Methodology
               </a>
+              <a className="sg-nav-link" href="#team" onClick={() => setMobileNavOpen(false)} style={{ color: "inherit", textDecoration: "none" }}>
+                Team
+              </a>
               <button
                 type="button"
                 className="sg-nav-cta"
@@ -1375,6 +1378,100 @@ export default function SkillGapDashboard() {
             <p style={{ fontSize: 13, color: "#475569", lineHeight: 1.6 }}>
               Every recommended skill is scored using <code>P(s) = (α·G(s) + β·O(s) + γ·D(s)) / (α + β + γ)</code>, combining target-role gap importance <strong>G(s)</strong>, cross-occupation mobility <strong>O(s)</strong>, and verified curriculum prerequisites <strong>D(s)</strong>—with statistical co-occurrence clearly separated from causal prerequisites.
             </p>
+          </section>
+
+          {/* Meet the Team Section */}
+          <section id="team" style={{ marginTop: 48 }}>
+            <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", textAlign: "center", marginBottom: 8 }}>
+              Meet the Team
+            </h2>
+            <p style={{ fontSize: 13, color: "#64748b", textAlign: "center", marginBottom: 22 }}>
+              Built collaboratively for explainable career skill intelligence
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 18 }}>
+              {[
+                {
+                  initials: "VK",
+                  name: "Viraksak Koy",
+                  handle: "@viraksak",
+                  role: "Data Science & NLP Research",
+                  gradient: "linear-gradient(135deg, #4f46e5, #7c3aed)",
+                  bio: "Designed the NLP skill extraction & negation pipeline, Knowledge Graph schema, human annotation & taxonomy validation, curriculum ingestion, statistical evaluation, and backend gap engine.",
+                  url: "https://github.com/viraksak",
+                },
+                {
+                  initials: "CV",
+                  name: "Chheangdaravichea",
+                  handle: "@Chheangdaravichea",
+                  role: "Recommendation & Product Research",
+                  gradient: "linear-gradient(135deg, #0d9488, #2563eb)",
+                  bio: "Led the Next.js frontend architecture, human annotation validation, skill extraction evaluation pipeline, and PostgreSQL/UI product integration.",
+                  url: "https://github.com/viraksak/SkillGraph",
+                },
+              ].map((member) => (
+                <div
+                  key={member.name}
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 14,
+                    padding: 22,
+                    display: "flex",
+                    gap: 16,
+                    alignItems: "flex-start",
+                    boxShadow: "0 4px 16px rgba(15, 23, 42, 0.04)",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 12,
+                      background: member.gradient,
+                      color: "#ffffff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontWeight: 800,
+                      fontSize: 16,
+                      flex: "none",
+                    }}
+                  >
+                    {member.initials}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 15.5, color: "#0f172a" }}>{member.name}</strong>
+                      <a
+                        href={member.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ fontSize: 11.5, fontWeight: 600, color: "#4f46e5", textDecoration: "none" }}
+                      >
+                        {member.handle} ↗
+                      </a>
+                    </div>
+                    <div
+                      style={{
+                        display: "inline-block",
+                        marginTop: 4,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: "#4338ca",
+                        background: "#eef2ff",
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                      }}
+                    >
+                      {member.role}
+                    </div>
+                    <p style={{ fontSize: 12.5, color: "#475569", lineHeight: 1.55, marginTop: 8 }}>
+                      {member.bio}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
         </main>
 
