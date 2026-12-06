@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   analyzeSkillGap,
+  API_BASE_URL,
   CareerMatchItem,
   CourseRef,
   fetchMajors,
@@ -124,6 +125,7 @@ export default function SkillGapDashboard() {
   const [compareLoading, setCompareLoading] = useState<boolean>(false);
 
   useEffect(() => {
+    fetch(`${API_BASE_URL}/health`).catch(() => {});
     fetchOccupations()
       .then((list) => {
         setOccupations(list);
@@ -255,9 +257,12 @@ export default function SkillGapDashboard() {
       setBestCareers([]);
       return;
     }
-    matchCareers(names, 5)
-      .then(setBestCareers)
-      .catch(() => {});
+    const timer = setTimeout(() => {
+      matchCareers(names, 5)
+        .then(setBestCareers)
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
   }, [selectedSkills]);
 
   useEffect(() => {

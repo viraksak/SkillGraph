@@ -84,6 +84,17 @@ class MultiOccupationAnalyzer:
         self.df_demand = builder.edges["OCCUPATION_DEMANDS_SKILL"].copy()
         self.df_occs = builder.nodes["Occupation"].copy()
         self.occ_name_by_id = dict(zip(self.df_occs["occupation_id"], self.df_occs["occupation"]))
+        self.total_occ_count = len(self.df_occs)
+
+        # Pre-index demand rows by skill_id for O(1) lookup during analyze()
+        self._by_skill: dict[str, list[tuple[str, int, int, float]]] = {}
+        for row in self.df_demand.sort_values("demand_share", ascending=False).itertuples(index=False):
+            self._by_skill.setdefault(row.skill_id, []).append((
+                row.occupation_id,
+                int(row.required_count),
+                int(row.preferred_count),
+                float(row.demand_share),
+            ))
 
     def analyze_skill_opportunity(
         self,
@@ -92,32 +103,30 @@ class MultiOccupationAnalyzer:
         candidate_occupation_ids: list[str] | None = None,
     ) -> dict[str, Any]:
         """Returns external required/preferred occupation counts and normalized O(s) in [0, 1]."""
-        sub = self.df_demand[self.df_demand["skill_id"] == skill_id]
+        rows = self._by_skill.get(skill_id, [])
         if candidate_occupation_ids:
             allowed = {oid for oid in candidate_occupation_ids if oid != target_occupation_id}
-            sub = sub[sub["occupation_id"].isin(allowed)]
+            filtered = [r for r in rows if r[0] in allowed]
             denom = max(1, len(allowed))
         else:
-            sub = sub[sub["occupation_id"] != target_occupation_id]
-            denom = max(1, len(self.df_occs) - 1)
+            filtered = [r for r in rows if r[0] != target_occupation_id]
+            denom = max(1, self.total_occ_count - 1)
 
-        req_rows = sub[sub["required_count"] > 0].sort_values("demand_share", ascending=False)
-        pref_rows = sub[(sub["required_count"] == 0) & (sub["preferred_count"] > 0)].sort_values(
-            "demand_share", ascending=False
-        )
+        req_rows = [r for r in filtered if r[1] > 0]
+        pref_rows = [r for r in filtered if r[1] == 0 and r[2] > 0]
 
         weighted_hits = float(len(req_rows)) * 1.0 + float(len(pref_rows)) * 0.5
         o_score = min(1.0, round(weighted_hits / float(denom), 4))
 
         return {
             "O_external_opportunity": o_score,
-            "external_required_count": int(len(req_rows)),
-            "external_preferred_count": int(len(pref_rows)),
+            "external_required_count": len(req_rows),
+            "external_preferred_count": len(pref_rows),
             "external_required_examples": [
-                self.occ_name_by_id.get(oid, oid) for oid in req_rows["occupation_id"].head(4)
+                self.occ_name_by_id.get(r[0], r[0]) for r in req_rows[:4]
             ],
             "external_preferred_examples": [
-                self.occ_name_by_id.get(oid, oid) for oid in pref_rows["occupation_id"].head(4)
+                self.occ_name_by_id.get(r[0], r[0]) for r in pref_rows[:4]
             ],
             "total_external_occupations_evaluated": denom,
         }
@@ -276,6 +285,23 @@ class SkillGapAnalysisEngine:
         self.df_co = self.builder.edges["CO_OCCURS_WITH"]
         self.skill_meta = self.builder.nodes["Skill"].set_index("skill_id").to_dict("index")
 
+        # Pre-index co-occurring skills by skill_id for O(1) lookup
+        self._co_by_skill: dict[str, list[dict[str, Any]]] = {}
+        for row in self.df_co.sort_values("co_occurrence_count", ascending=False).itertuples(index=False):
+            cnt = int(row.co_occurrence_count)
+            self._co_by_skill.setdefault(row.source_skill_id, []).append({
+                "skill_id": row.target_skill_id,
+                "canonical_skill": row.target_skill,
+                "co_occurrence_count": cnt,
+                "relationship_tag": "statistical_co_occurrence_not_prerequisite",
+            })
+            self._co_by_skill.setdefault(row.target_skill_id, []).append({
+                "skill_id": row.source_skill_id,
+                "canonical_skill": row.source_skill,
+                "co_occurrence_count": cnt,
+                "relationship_tag": "statistical_co_occurrence_not_prerequisite",
+            })
+
     def _resolve_occupation(self, target_occupation: str) -> dict[str, Any]:
         needle = target_occupation.strip().lower()
         match = self.df_occs[
@@ -326,20 +352,7 @@ class SkillGapAnalysisEngine:
         return known_map, unknown_skills, normalized_records
 
     def _co_occurring_skills(self, skill_id: str, limit: int = 5) -> list[dict[str, Any]]:
-        sub = self.df_co[
-            (self.df_co["source_skill_id"] == skill_id) | (self.df_co["target_skill_id"] == skill_id)
-        ].sort_values("co_occurrence_count", ascending=False)
-        out: list[dict[str, Any]] = []
-        for row in sub.head(limit).itertuples(index=False):
-            other_id = row.target_skill_id if row.source_skill_id == skill_id else row.source_skill_id
-            other_name = row.target_skill if row.source_skill_id == skill_id else row.source_skill
-            out.append({
-                "skill_id": other_id,
-                "canonical_skill": other_name,
-                "co_occurrence_count": int(row.co_occurrence_count),
-                "relationship_tag": "statistical_co_occurrence_not_prerequisite",
-            })
-        return out
+        return self._co_by_skill.get(skill_id, [])[:limit]
 
     def analyze(
         self,

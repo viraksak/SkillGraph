@@ -255,6 +255,15 @@ class SkillGraphService:
         self.graph_summary = self.builder.summary()
         self._real_jobs_cache: list[dict[str, Any]] | None = None
         self._real_jobs_lock = threading.Lock()
+        self._occ_req_skills: dict[str, set[str]] = {}
+        df_demand = self.builder.edges["OCCUPATION_DEMANDS_SKILL"]
+        for occ in self.list_occupations():
+            oid = occ["occupation_id"]
+            sub = df_demand[df_demand["occupation_id"] == oid]
+            if not sub.empty:
+                req = sub[sub["required_count"] > 0]
+                target_df = req if not req.empty else sub
+                self._occ_req_skills[oid] = set(target_df["skill_id"].tolist())
 
     def list_real_jobs(self, occupation: str | None = None) -> list[dict[str, Any]]:
         """Loads real public job postings from data/raw/real_job_postings.csv with extracted skills."""
@@ -356,18 +365,14 @@ class SkillGraphService:
             strict_validation=False,
         )
         known_ids = set(known_norm.keys())
-        df_demand = self.builder.edges["OCCUPATION_DEMANDS_SKILL"]
-        occs = self.list_occupations()
         ranked: list[dict[str, Any]] = []
-        for occ in occs:
+        for occ in self.list_occupations():
             oid = occ["occupation_id"]
-            sub = df_demand[df_demand["occupation_id"] == oid]
-            if sub.empty:
+            req_set = self._occ_req_skills.get(oid)
+            if not req_set:
                 continue
-            req = sub[sub["required_count"] > 0]
-            target_df = req if not req.empty else sub
-            total = len(target_df)
-            matched = int(target_df["skill_id"].isin(known_ids).sum())
+            total = len(req_set)
+            matched = len(req_set & known_ids)
             pct = round((matched / max(1, total)) * 100.0, 1)
             ranked.append({
                 "occupation_id": oid,
