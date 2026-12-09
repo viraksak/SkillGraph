@@ -241,7 +241,7 @@ class SpacySkillExtractor:
         exclude_negated: bool = True,
     ) -> None:
         self.model_name = model_name
-        self.nlp = spacy.load(model_name)
+        self.nlp = spacy.load(model_name, exclude=["ner"])
         self._configure_tokenizer()
 
         self.taxonomy_df = load_taxonomy_dataframe(taxonomy_df_or_path)

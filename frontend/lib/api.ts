@@ -209,21 +209,36 @@ export async function fetchOccupationSkills(
   return res.json();
 }
 
-export async function analyzeSkillGap(payload: {
-  student_id: string;
-  target_occupation: string;
-  skills: Array<{ skill: string; proficiency_level: string }>;
-  exclude_skill_types: string[];
-  top_k: number;
-}): Promise<SkillGapAnalysisResponse> {
-  const res = await fetch(`${API_BASE_URL}/skill-gap/analyze`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...payload, is_synthetic: true }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail ?? `Analysis failed (${res.status})`);
+export async function analyzeSkillGap(
+  payload: {
+    student_id: string;
+    target_occupation: string;
+    skills: Array<{ skill: string; proficiency_level: string }>;
+    exclude_skill_types: string[];
+    top_k: number;
+  },
+  timeoutMs = 45000
+): Promise<SkillGapAnalysisResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE_URL}/skill-gap/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, is_synthetic: true }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail ?? `Analysis failed (${res.status})`);
+    }
+    return res.json();
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("Analysis request timed out. The backend server may still be waking up — please try again.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return res.json();
 }

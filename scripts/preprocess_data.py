@@ -144,7 +144,7 @@ class TextPreprocessor:
                 f"Offset-preserving invariant violated: {len(normalized)} != {len(text)}"
             )
 
-        modified_count = sum(1 for a, b in zip(text, normalized) if a != b)
+        modified_count = 0 if normalized == text else sum(1 for a, b in zip(text, normalized) if a != b)
         return {
             "original_text": text,
             "normalized_text": normalized,

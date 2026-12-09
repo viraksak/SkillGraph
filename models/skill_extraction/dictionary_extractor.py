@@ -391,6 +391,12 @@ def infer_non_negated_modality(clause_text: str, source_section: str) -> str:
     return "mentioned"
 
 
+_WORD_TOKEN_RE = re.compile(r"\w+")
+_NEG_CUE_RE = re.compile(r"\b(?:not|never|neither|nor|without)\b|n['’]t\b|\bno\b")
+_NEG_PRECEDING_RE = re.compile(r"\b(?:not|never|neither|nor|without|no)\b|n['’]t\b")
+_NO_PRIOR_EXP_RE = re.compile(r"\bno\s+prior\s+experience\b")
+
+
 def classify_span_modality_regex(
     text: str,
     start: int,
@@ -402,12 +408,13 @@ def classify_span_modality_regex(
     clause_lower = clause_text.lower()
 
     # Strip benign boilerplate phrase "no prior experience" before cue scanning
-    masked_lower = re.sub(r"\bno\s+prior\s+experience\b", "   ", clause_lower)
-    neg_hits = re.findall(r"\b(?:not|never|neither|nor|without)\b|n['’]t\b|\bno\b", masked_lower)
-    prohib_hits = [w for w in _PROHIBITION_CUES if re.search(rf"\b{re.escape(w)}\b", masked_lower)]
-    unnec_hits = [w for w in _UNNECESSARY_CUES if re.search(rf"\b{re.escape(w)}\b", masked_lower)]
-    req_hits = [w for w in _NEG_REQUIREMENT_VERBS if re.search(rf"\b{re.escape(w)}\b", masked_lower)]
-    act_hits = [w for w in _EXCLUSION_ACTION_VERBS if re.search(rf"\b{re.escape(w)}\b", masked_lower)]
+    masked_lower = _NO_PRIOR_EXP_RE.sub("   ", clause_lower)
+    neg_hits = _NEG_CUE_RE.findall(masked_lower)
+    clause_words = set(_WORD_TOKEN_RE.findall(masked_lower))
+    prohib_hits = [w for w in _PROHIBITION_CUES if w in clause_words]
+    unnec_hits = [w for w in _UNNECESSARY_CUES if w in clause_words]
+    req_hits = [w for w in _NEG_REQUIREMENT_VERBS if w in clause_words]
+    act_hits = [w for w in _EXCLUSION_ACTION_VERBS if w in clause_words]
 
     is_negated = False
     modality = infer_non_negated_modality(clause_text, source_section)
@@ -435,7 +442,7 @@ def classify_span_modality_regex(
             # Conservative: only negate if cue precedes the span inside the same clause
             rel_start = max(0, start - c_start)
             preceding = masked_lower[:rel_start]
-            if re.search(r"\b(?:not|never|neither|nor|without|no)\b|n['’]t\b", preceding):
+            if _NEG_PRECEDING_RE.search(preceding):
                 is_negated = True
                 modality = "excluded_or_prohibited" if act_hits else "negated_requirement"
                 sub_type = "excluded" if act_hits else "negated_requirement"
@@ -809,6 +816,7 @@ class DictionarySkillExtractor:
             self.patterns.append({
                 **entry,
                 "length": len(entry["phrase"]),
+                "phrase_lower": entry["phrase"].lower(),
                 "compiled": self._compile_boundary_regex(entry["phrase"], entry["case_sensitive"]),
             })
 
@@ -818,11 +826,18 @@ class DictionarySkillExtractor:
             return []
 
         norm_text = self.preprocessor.normalize_preserving_offsets(text)["normalized_text"]
+        norm_lower = norm_text.lower()
         sections = self.preprocessor.segment_job_sections(text)
         has_neg_cue = bool(NEGATION_CUE_PRECHECK_REGEX.search(norm_text))
 
         raw_matches: list[dict[str, Any]] = []
         for pat in self.patterns:
+            if pat["case_sensitive"]:
+                if pat["phrase"] not in norm_text:
+                    continue
+            else:
+                if pat["phrase_lower"] not in norm_lower:
+                    continue
             for m in pat["compiled"].finditer(norm_text):
                 start, end = m.span()
                 matched_text = text[start:end]

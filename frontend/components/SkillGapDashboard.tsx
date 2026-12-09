@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   analyzeSkillGap,
   API_BASE_URL,
@@ -99,6 +99,10 @@ export default function SkillGapDashboard() {
   const [result, setResult] = useState<SkillGapAnalysisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [slowLoading, setSlowLoading] = useState(false);
+  const occSkillsCacheRef = useRef<Map<string, OccupationSkillItem[]>>(new Map());
+  const analysisCacheRef = useRef<Map<string, SkillGapAnalysisResponse>>(new Map());
+  const inFlightAnalysisRef = useRef<Map<string, Promise<SkillGapAnalysisResponse>>>(new Map());
 
   const [filterMode, setFilterMode] = useState<GraphFilterMode>("All");
   const [selectedCluster, setSelectedCluster] = useState<string | null>(null);
@@ -158,16 +162,8 @@ export default function SkillGapDashboard() {
   }, []);
 
   useEffect(() => {
-    const match = occupations.find((o) => o.occupation === targetOccupation);
-    const idOrName = match?.occupation_id || targetOccupation;
-    if (!idOrName) return;
-    fetchOccupationSkills(idOrName)
-      .then((res) => {
-        setOccSkills(res.all_skills);
-        setSelectedCluster(null);
-        setSelectedNode(null);
-      })
-      .catch(() => {});
+    const cacheKey = targetOccupation.trim().toLowerCase();
+    if (!cacheKey) return;
 
     try {
       const saved = localStorage.getItem(`skillgraph_progress_${targetOccupation}`);
@@ -175,6 +171,31 @@ export default function SkillGapDashboard() {
     } catch {
       setProgressMap({});
     }
+
+    const cached = occSkillsCacheRef.current.get(cacheKey);
+    if (cached) {
+      setOccSkills(cached);
+      setSelectedCluster(null);
+      setSelectedNode(null);
+      return;
+    }
+
+    const match = occupations.find((o) => o.occupation === targetOccupation);
+    const idOrName = match?.occupation_id || targetOccupation;
+    if (!idOrName) return;
+    let cancelled = false;
+    fetchOccupationSkills(idOrName)
+      .then((res) => {
+        if (cancelled) return;
+        occSkillsCacheRef.current.set(cacheKey, res.all_skills);
+        setOccSkills(res.all_skills);
+        setSelectedCluster(null);
+        setSelectedNode(null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [targetOccupation, occupations]);
 
   function cycleSkillProgress(skillName: string) {
@@ -542,17 +563,78 @@ export default function SkillGapDashboard() {
     []
   );
 
-  async function runAnalysisWith(career: string, skillsToUse: SkillItem[]) {
-    setError(null);
-    setLoading(true);
-    try {
-      const data = await analyzeSkillGap({
+  const buildAnalysisKey = useCallback(
+    (career: string, skillsToUse: SkillItem[], excludeLang: boolean) => {
+      const normalizedSkills = skillsToUse
+        .map((s) => `${s.skill.trim().toLowerCase()}:${s.proficiency_level}`)
+        .sort()
+        .join("|");
+      return `${career.trim().toLowerCase()}::${excludeLang ? "1" : "0"}::${normalizedSkills}`;
+    },
+    []
+  );
+
+  const getOrFetchAnalysis = useCallback(
+    (career: string, skillsToUse: SkillItem[]): Promise<SkillGapAnalysisResponse> => {
+      const key = buildAnalysisKey(career, skillsToUse, excludeLanguage);
+      const cached = analysisCacheRef.current.get(key);
+      if (cached) {
+        return Promise.resolve(cached);
+      }
+      const existing = inFlightAnalysisRef.current.get(key);
+      if (existing) {
+        return existing;
+      }
+      const reqPromise = analyzeSkillGap({
         student_id: studentId,
         target_occupation: career,
         skills: skillsToUse,
         exclude_skill_types: excludeLanguage ? ["Language"] : [],
         top_k: 10,
-      });
+      })
+        .then((data) => {
+          analysisCacheRef.current.set(key, data);
+          return data;
+        })
+        .finally(() => {
+          inFlightAnalysisRef.current.delete(key);
+        });
+      inFlightAnalysisRef.current.set(key, reqPromise);
+      return reqPromise;
+    },
+    [buildAnalysisKey, excludeLanguage, studentId]
+  );
+
+  // Silently warm/prefetch the current selection while on the Explorer view
+  useEffect(() => {
+    if (!showExplorer || !targetOccupation || occupations.length === 0) return;
+    const key = buildAnalysisKey(targetOccupation, selectedSkills, excludeLanguage);
+    if (analysisCacheRef.current.has(key) || inFlightAnalysisRef.current.has(key)) return;
+    const timer = setTimeout(() => {
+      void getOrFetchAnalysis(targetOccupation, selectedSkills).catch(() => {});
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [showExplorer, targetOccupation, selectedSkills, excludeLanguage, occupations.length, buildAnalysisKey, getOrFetchAnalysis]);
+
+  async function runAnalysisWith(career: string, skillsToUse: SkillItem[]) {
+    setError(null);
+    const key = buildAnalysisKey(career, skillsToUse, excludeLanguage);
+    const cached = analysisCacheRef.current.get(key);
+    if (cached) {
+      setResult(cached);
+      if (cached.priority_recommendations.length > 0) {
+        setExpandedRecId(cached.priority_recommendations[0].skill_id);
+      }
+      setShowExplorer(false);
+      setReplayKey((k) => k + 1);
+      return;
+    }
+
+    setLoading(true);
+    setSlowLoading(false);
+    const slowTimer = setTimeout(() => setSlowLoading(true), 3000);
+    try {
+      const data = await getOrFetchAnalysis(career, skillsToUse);
       setResult(data);
       if (data.priority_recommendations.length > 0) {
         setExpandedRecId(data.priority_recommendations[0].skill_id);
@@ -562,6 +644,8 @@ export default function SkillGapDashboard() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      clearTimeout(slowTimer);
+      setSlowLoading(false);
       setLoading(false);
     }
   }
@@ -1323,7 +1407,9 @@ export default function SkillGapDashboard() {
                 }}
               >
                 {loading
-                  ? "Calculating Skill Gap..."
+                  ? slowLoading
+                    ? "Waking up server & calculating..."
+                    : "Calculating Skill Gap..."
                   : "Analyze Skill Gap & Launch Graph →"}
               </button>
             </div>

@@ -253,6 +253,8 @@ class SkillGraphService:
             builder=self.builder, verified_prerequisites=verified_prereqs
         )
         self.graph_summary = self.builder.summary()
+        self._pg_env_cache = inspect_postgresql_environment()
+        self._db_lock = threading.Lock()
         self._real_jobs_cache: list[dict[str, Any]] | None = None
         self._real_jobs_lock = threading.Lock()
         self._occ_req_skills: dict[str, set[str]] = {}
@@ -276,13 +278,19 @@ class SkillGraphService:
                     if not real_csv.exists():
                         self._real_jobs_cache = []
                     else:
+                        from models.skill_extraction import DictionarySkillExtractor
+
+                        fast_ext = DictionarySkillExtractor(
+                            self.builder.df_taxonomy,
+                            include_broad_country_mappings=False,
+                        )
                         df_real = pd.read_csv(real_csv)
                         records: list[dict[str, Any]] = []
                         for row in df_real.to_dict(orient="records"):
                             text = str(row.get("description") or "")
                             extracted = sorted({
                                 m["canonical_skill"]
-                                for m in self.builder.extractor.extract(text)
+                                for m in fast_ext.extract(text)
                                 if not m.get("is_negated")
                             })
                             records.append({
@@ -309,7 +317,8 @@ class SkillGraphService:
         ]
 
     def get_health(self, mode: str) -> dict[str, Any]:
-        pg_env = inspect_postgresql_environment()
+        with self._db_lock:
+            table_counts = self.db.list_tables_and_counts()
         return HealthResponse(
             status="ok",
             service=API_TITLE,
@@ -319,8 +328,8 @@ class SkillGraphService:
             graph_nodes=int(self.graph_summary["total_active_nodes"]),
             graph_edges=int(self.graph_summary["total_active_edges"]),
             database_backend_active=f"sqlite3({self.db.db_path}) [PostgreSQL DDL & constraints mirrored]",
-            postgresql_env=pg_env,
-            table_counts=self.db.list_tables_and_counts(),
+            postgresql_env=self._pg_env_cache,
+            table_counts=table_counts,
         ).model_dump()
 
     def list_occupations(
@@ -427,7 +436,8 @@ class SkillGraphService:
         except ValueError as exc:
             raise APIHTTPError(400, "INVALID_INPUT", str(exc)) from exc
 
-        self.db.save_analysis_result(analysis, self.engine, profile)
+        with self._db_lock:
+            self.db.save_analysis_result(analysis, self.engine, profile)
         return SkillGapAnalysisResponse(**analysis).model_dump()
 
     def get_analysis(self, analysis_id: str) -> dict[str, Any]:
